@@ -6,7 +6,7 @@ Windows 탐색기에서 Markdown 문서를 열고 긴 한국어 기술 설명을
 
 ## 앱 실행
 
-이 PC에서는 [로컬 설치 파일](output/msix/MarkdownViewer-1.0.1.0-x64.msix)을 열어 설치하거나 업데이트합니다. 시작 메뉴에서 **MarkdownViewer**를 실행하고 **파일 열기**로 문서를 선택합니다. Windows **설정 → 앱 → 기본 앱 → MarkdownViewer**에서 `.md`를 연결하면 탐색기에서 문서를 더블클릭해 바로 읽을 수 있습니다. [설치 파일 빌드와 확인 범위](docs/02-winui.md#로컬-msix-설치본)를 참고하세요.
+이 PC에서는 [설치 파일 폴더](output/msix/)의 최신 `.msix` 파일을 열어 설치하거나 업데이트합니다. 시작 메뉴에서 **MarkdownViewer**를 실행하고 **파일 열기**로 문서를 선택합니다. Windows **설정 → 앱 → 기본 앱 → MarkdownViewer**에서 `.md`를 연결하면 탐색기에서 문서를 더블클릭해 바로 읽을 수 있습니다. [설치 파일 빌드와 확인 범위](docs/02-winui.md#로컬-msix-설치본)를 참고하세요.
 
 [읽기 예제](tests/fixtures/읽기%20예제.md)에는 표와 코드, 상대 경로 SVG, Mermaid 순서도가 있습니다. 개발용 EXE로 직접 실행할 때는 옆의 라이브러리와 `Reader` 폴더가 필요합니다.
 

@@ -6,17 +6,30 @@
 
 Windows x64 개인용 설치본은 [매니페스트](../packaging/AppxManifest.xml)와 [패키징 스크립트](../scripts/Build-Msix.ps1)로 만듭니다. 시작 메뉴와 `.md` 연결 프로그램에 MarkdownViewer를 등록합니다. 이 PC에서는 같은 로컬 코드 서명 인증서로 1.0.0.0에서 1.0.1.0으로 업데이트했습니다. Microsoft Store에는 게시하지 않습니다.
 
-PowerShell 7에서 프로젝트 루트를 열고 다음 순서로 실행합니다. Windows SDK의 MakeAppx와 SignTool, 프로젝트 빌드 도구가 필요합니다. 기존 설치본을 업데이트할 때는 같은 게시자의 인증서를 고르고 더 높은 버전을 지정합니다. 빌드는 인증서 저장소의 개인 키를 사용하며 키를 내보내지 않습니다.
+버전별 소스를 다시 찾을 수 있도록 **설치본을 만들기 전에 관련 변경만 로컬 커밋**합니다. 변경이 없으면 현재 커밋을 사용합니다. 스크립트는 빌드 전후에 소스의 변경 여부와 현재 커밋을 확인합니다. 파일을 자동으로 스테이징하거나 커밋하지 않습니다.
+
+**빌드에 성공하면 `output/` 전체에 `msix/MarkdownViewer-<버전>-x64.msix` 하나만 남습니다.** 이전 설치 파일과 렌더러, Playwright 캡처, 측정 결과도 정리되므로 개인적으로 보관할 자료는 미리 다른 위치에 둡니다. 일반 개발 빌드와 화면 검증에서는 이 정리를 실행하지 않습니다.
+
+PowerShell 7에서 프로젝트 루트를 열고 실행합니다. Windows SDK의 MakeAppx와 SignTool, 프로젝트 빌드 도구가 필요합니다. 최초 설정 때만 `npm ci`로 의존성을 준비합니다. 기존 설치본과 같은 게시자의 인증서를 고르고, 기존 설치 파일과 로컬 버전 태그보다 높은 네 부분의 버전을 지정합니다. 아래는 1.0.1.0 다음 버전의 예입니다.
 
 ```powershell
-npm ci
 Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Subject, Thumbprint, NotAfter
 $thumbprint = Read-Host '사용할 코드 서명 인증서의 Thumbprint'
-.\scripts\Build-Msix.ps1 -CertificateThumbprint $thumbprint -Version 1.0.1.0
-$file = '.\output\msix\MarkdownViewer-1.0.1.0-x64.msix'
-Get-AuthenticodeSignature -LiteralPath $file
-Add-AppxPackage -Path $file
+$version = '1.0.2.0'
+.\scripts\Build-Msix.ps1 -CertificateThumbprint $thumbprint -Version $version
+git show --no-patch "v$version"
+Get-AuthenticodeSignature -LiteralPath ".\output\msix\MarkdownViewer-$version-x64.msix"
 ```
+
+서명과 서명자를 검증한 뒤 빌드에 사용한 커밋에 `v1.0.2.0` 형식의 로컬 태그를 만듭니다. 태그 설명의 SHA-256으로 설치 파일을 대조할 수 있습니다. 빌드나 서명에 실패하면 기존 설치 파일을 유지하고, 태그 생성에 실패하면 이전 `output/`을 복원합니다. 기존 태그를 덮어쓰지 않습니다.
+
+빌드 범위에서 `node_modules/` 변경, Git 원격 전송, 앱 설치는 제외합니다. 인증서 저장소의 개인 키는 내보내지 않습니다. 직접 설치할 때만 다음 명령을 실행합니다.
+
+```powershell
+Add-AppxPackage -Path ".\output\msix\MarkdownViewer-$version-x64.msix"
+```
+
+패키징 절차는 `.\tests\Build-Msix.Tests.ps1 -CertificateThumbprint $thumbprint`로 검증합니다. 별도 테스트 저장소에서 실제 MSIX를 만들고 서명한 뒤, 테스트 저장소와 생성물을 삭제합니다.
 
 설치 PC가 서명 인증서를 신뢰해야 합니다. 이 패키지는 .NET 10.0.16과 Windows App SDK 2.7을 포함하며 WebView2 Runtime은 PC에 설치된 버전을 사용합니다. 설치 파일, 로컬 문서와 캡처는 Git에서 제외합니다. 개발용 디버그 EXE도 계속 지원합니다.
 

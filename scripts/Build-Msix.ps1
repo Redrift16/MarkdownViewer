@@ -2,29 +2,69 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$CertificateThumbprint,
-    [version]$Version = '1.0.1.0'
+    [Parameter(Mandatory)][version]$Version
 )
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
-$cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$CertificateThumbprint"
-if (!$cert.HasPrivateKey -or $cert.NotBefore -gt (Get-Date) -or $cert.NotAfter -le (Get-Date) -or
-    '1.3.6.1.5.5.7.3.3' -notin $cert.EnhancedKeyUsageList.ObjectId) {
-    throw '현재 사용자 저장소의 유효한 코드 서명 인증서와 개인 키가 필요합니다.'
-}
+$root = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).ProviderPath
+$output = Join-Path $root 'output'
+$obj = Join-Path $root 'obj'
+$tag = "v$Version"
+$filename = "MarkdownViewer-$Version-x64.msix"
 if ($Version.Revision -lt 0) { throw '패키지 버전은 네 부분으로 지정하세요.' }
-$kits = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\bin'
-$sdk = Get-ChildItem -LiteralPath $kits -Directory |
-    Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' -and
-        (Test-Path "$($_.FullName)\x64\makeappx.exe") -and (Test-Path "$($_.FullName)\x64\signtool.exe") } |
-    Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-if (!$sdk) { throw 'Windows SDK x64 MakeAppx 및 SignTool을 찾을 수 없습니다.' }
 
-Push-Location $root
-try {
+function Get-ReleaseCommit {
+    $commit = git rev-parse --verify HEAD
+    if ($LASTEXITCODE) { throw '설치본을 만들 로컬 커밋이 필요합니다.' }
+    $changes = git status --porcelain=v1 --untracked-files=all -- src scripts packaging 'design/*.css' `
+        package.json package-lock.json 'Directory.Build.*' Directory.Packages.props global.json
+    if ($LASTEXITCODE) { throw '빌드 입력의 Git 상태를 확인하지 못했습니다.' }
+    if ($changes) { throw "설치본에 필요한 변경을 먼저 커밋하세요.`n$($changes -join "`n")" }
+    return $commit
+}
+
+function Assert-NewVersion {
+    $tags = git tag --list 'v*'
+    if ($LASTEXITCODE) { throw '로컬 버전 태그를 확인하지 못했습니다.' }
+    foreach ($name in $tags) {
+        if ($name -match '^v(\d+\.\d+\.\d+\.\d+)$' -and [version]$Matches[1] -ge $Version) {
+            throw "기존 태그 ${name}보다 높은 버전을 지정하세요."
+        }
+    }
+    $packages = Join-Path $output 'msix'
+    if (Test-Path -LiteralPath $packages) {
+        foreach ($file in Get-ChildItem -LiteralPath $packages -File -Force) {
+            if ($file.Name -match '^MarkdownViewer-(\d+\.\d+\.\d+\.\d+)-x64\.msix$' -and [version]$Matches[1] -ge $Version) {
+                throw "기존 설치 파일 $($file.Name)보다 높은 버전을 지정하세요."
+            }
+        }
+    }
+}
+
+# output 전체가 교체 대상입니다. 연결된 다른 폴더를 따라가거나 삭제하지 않습니다.
+function Assert-LocalDirectory([string]$Path, [switch]$Recurse) {
+    if (!(Test-Path -LiteralPath $Path)) { return }
+    $dir = Get-Item -LiteralPath $Path -Force
+    if (!$dir.PSIsContainer -or !$dir.FullName.StartsWith("$root\", [StringComparison]::OrdinalIgnoreCase) -or
+        ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        ($Recurse -and (Get-ChildItem -LiteralPath $Path -Force -Recurse -Attributes ReparsePoint | Select-Object -First 1))) {
+        throw "프로젝트 내부의 일반 디렉터리만 사용할 수 있습니다. $Path"
+    }
+}
+
+function New-SignedPackage([string]$stage, [string]$msix) {
+    $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$CertificateThumbprint"
+    if (!$cert.HasPrivateKey -or $cert.NotBefore -gt (Get-Date) -or $cert.NotAfter -le (Get-Date) -or
+        '1.3.6.1.5.5.7.3.3' -notin $cert.EnhancedKeyUsageList.ObjectId) {
+        throw '현재 사용자 저장소의 유효한 코드 서명 인증서와 개인 키가 필요합니다.'
+    }
+    $kits = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\bin'
+    $sdk = Get-ChildItem -LiteralPath $kits -Directory |
+        Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' -and
+            (Test-Path "$($_.FullName)\x64\makeappx.exe") -and (Test-Path "$($_.FullName)\x64\signtool.exe") } |
+        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+    if (!$sdk) { throw 'Windows SDK x64 MakeAppx 및 SignTool을 찾을 수 없습니다.' }
+
     $project = 'src\MarkdownViewer.Desktop'
-    $out = (New-Item -ItemType Directory -Force -Path 'output\msix').FullName
-    $stage = (New-Item -ItemType Directory -Path (Join-Path $out ([guid]::NewGuid().ToString('N')))).FullName
-    $msix = Join-Path $out "MarkdownViewer-$Version-x64.msix"
     if (!(Test-Path 'node_modules\esbuild')) { throw '먼저 프로젝트 루트에서 npm ci를 실행하세요.' }
     dotnet publish "$project\MarkdownViewer.Desktop.csproj" -c Release -p:Platform=x64 -r win-x64 `
         --self-contained true -o $stage -p:DebugType=None -p:DebugSymbols=false -p:PublishTrimmed=false `
@@ -57,8 +97,73 @@ try {
     & "$($sdk.FullName)\x64\signtool.exe" sign /fd SHA256 /sha1 $cert.Thumbprint /s My $msix
     if ($LASTEXITCODE) { throw 'MSIX 서명에 실패했습니다.' }
     $signature = Get-AuthenticodeSignature -LiteralPath $msix
-    if ($signature.SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw '서명자가 일치하지 않습니다.' }
-    $signature | Select-Object Status, StatusMessage
-    Get-FileHash -LiteralPath $msix -Algorithm SHA256
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $cert.Thumbprint) {
+        throw "MSIX 서명 또는 서명자 확인에 실패했습니다. $($signature.StatusMessage)"
+    }
 }
-finally { Pop-Location }
+
+$buildLock = $null
+Push-Location -LiteralPath $root
+try {
+    $repo = git rev-parse --show-toplevel
+    if ($LASTEXITCODE -or [IO.Path]::GetFullPath($repo) -ne $root) { throw 'MarkdownViewer 저장소 루트를 확인하세요.' }
+    Assert-LocalDirectory $obj
+    [IO.Directory]::CreateDirectory($obj) | Out-Null
+    # 같은 작업 폴더에서 두 빌드가 동시에 output을 교체하지 않도록 합니다.
+    try {
+        $buildLock = [IO.FileStream]::new((Join-Path $obj 'msix.lock'), [IO.FileMode]::CreateNew,
+            [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
+    }
+    catch [IO.IOException] { throw "MSIX 빌드 잠금을 얻지 못했습니다. $($_.Exception.Message)" }
+    $commit = Get-ReleaseCommit
+    Assert-LocalDirectory $output -Recurse
+    Assert-NewVersion
+    $work = (New-Item -ItemType Directory -Path (Join-Path $obj "msix-$([guid]::NewGuid().ToString('N'))")).FullName
+    $ready = Join-Path $work 'ready'
+    $previous = Join-Path $work 'previous'
+    $published = $tagged = $false
+    try {
+        $stage = (New-Item -ItemType Directory -Path (Join-Path $work 'stage')).FullName
+        $destination = (New-Item -ItemType Directory -Path (Join-Path $ready 'msix')).FullName
+        $candidate = Join-Path $destination $filename
+        New-SignedPackage $stage $candidate
+        $hash = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash
+        if ((Get-ReleaseCommit) -ne $commit) { throw '빌드 중 HEAD가 바뀌었습니다.' }
+        Assert-LocalDirectory $output -Recurse
+        Assert-LocalDirectory $work -Recurse
+        Assert-NewVersion
+
+        # 태그 생성에 실패해도 이전 설치 파일과 검증 자료를 함께 되돌릴 수 있도록 보관합니다.
+        if (Test-Path -LiteralPath $output) { [IO.Directory]::Move($output, $previous) }
+        try {
+            [IO.Directory]::Move($ready, $output)
+            $published = $true
+            $tagMessage = git tag -a $tag $commit -m "MarkdownViewer $Version x64 설치본" -m "SHA-256 $hash" 2>&1
+            if ($LASTEXITCODE) { throw "로컬 태그 $tag 생성에 실패했습니다. $tagMessage" }
+            $tagged = $true
+        }
+        catch {
+            if ($published) { [IO.Directory]::Move($output, $ready) }
+            if (Test-Path -LiteralPath $previous) { [IO.Directory]::Move($previous, $output) }
+            throw
+        }
+    }
+    finally {
+        if (!$tagged -and (Test-Path -LiteralPath $previous)) {
+            Write-Warning "이전 output 자동 복구에 실패했습니다. 원본 보관 위치 $previous"
+        }
+        else {
+            try {
+                Assert-LocalDirectory $obj
+                Assert-LocalDirectory $work -Recurse
+                Remove-Item -LiteralPath $work -Recurse -Force
+            }
+            catch { Write-Warning "임시 폴더를 정리하지 못했습니다. $work ($($_.Exception.Message))" }
+        }
+    }
+    [pscustomobject]@{ File = Join-Path $output "msix\$filename"; Tag = $tag; Commit = $commit; SHA256 = $hash }
+}
+finally {
+    if ($buildLock) { $buildLock.Dispose() }
+    Pop-Location
+}
