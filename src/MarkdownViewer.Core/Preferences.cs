@@ -35,6 +35,8 @@ public sealed class Preferences
     public ReadingStyle Style { get; set; }
     public ColorMode Theme { get; set; }
     public bool ShowToc { get; set; }
+    public bool TocOnRight { get; set; }
+    public bool UseTabs { get; set; } = true;
     public Dictionary<ReadingStyle, Typography> Profiles { get; init; } = [];
 
     [JsonIgnore]

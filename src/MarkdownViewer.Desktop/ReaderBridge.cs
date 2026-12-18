@@ -6,22 +6,22 @@ using Windows.System;
 
 namespace MarkdownViewer.Desktop;
 
-public sealed partial class MainWindow
+public sealed partial class DocumentView
 {
     private const string Host = "reader.markdownviewer.invalid";
     private const string ReaderUrl = "https://" + Host + "/index.html";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private async Task InitializeReaderAsync()
+    private async Task InitializeReaderAsync(Microsoft.UI.Xaml.Controls.WebView2 browser)
     {
         string assets = Path.Combine(AppContext.BaseDirectory, "Reader");
         if (!File.Exists(Path.Combine(assets, "index.html"))) throw new FileNotFoundException("Reader/index.html");
-        Directory.CreateDirectory(DataFolder);
-        Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", Path.Combine(DataFolder, "WebView2"),
+        Directory.CreateDirectory(App.DataFolder);
+        Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", Path.Combine(App.DataFolder, "WebView2"),
             EnvironmentVariableTarget.Process);
-        await Browser.EnsureCoreWebView2Async();
-        if (closing) return;
-        var web = Browser.CoreWebView2;
+        await browser.EnsureCoreWebView2Async();
+        if (closing || browser != Browser) return;
+        var web = browser.CoreWebView2;
         web.Settings.AreDevToolsEnabled = false;
         web.Settings.AreHostObjectsAllowed = false;
         web.Settings.AreDefaultScriptDialogsEnabled = false;
@@ -36,7 +36,7 @@ public sealed partial class MainWindow
         };
         web.NavigationCompleted += (_, args) =>
         {
-            if (!args.IsSuccess && !closing) Warn("읽기 화면 로드 실패 · " + args.WebErrorStatus);
+            if (!args.IsSuccess && !closing && browser == Browser) Failed("읽기 화면 로드 실패 · " + args.WebErrorStatus);
         };
         web.NewWindowRequested += async (_, args) =>
         {
@@ -50,13 +50,16 @@ public sealed partial class MainWindow
         };
         web.DownloadStarting += (_, args) => args.Cancel = true;
         web.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
-        web.WebMessageReceived += Receive;
+        web.WebMessageReceived += (sender, args) =>
+        {
+            if (browser == Browser) Receive(sender, args);
+        };
         web.Navigate(ReaderUrl);
     }
 
     private object State() => new
     {
-        style = preferences.Style.ToString(), profile = preferences.Current, focus = focused, preferences.ShowToc,
+        style = preferences.Style.ToString(), profile = preferences.Current, focus = focused, preferences.ShowToc, preferences.TocOnRight,
         theme = preferences.Theme switch
         {
             ColorMode.Ivory => "ivory",
@@ -103,7 +106,7 @@ public sealed partial class MainWindow
                 if (pending is not null) Display(pending);
                 else if (current is not null)
                 {
-                    pending = new(current, root, Navigation.Open, reading);
+                    pending = new(current, root, Navigation.Reattach, reading);
                     Display(pending);
                 }
                 return;
@@ -135,9 +138,6 @@ public sealed partial class MainWindow
                 case "drop":
                     await OpenDroppedFileAsync(args.AdditionalObjects);
                     break;
-                case "complete":
-                    Busy.Visibility = Visibility.Collapsed;
-                    break;
                 case "results" when message.Current >= 0 && message.Current <= message.Count:
                     Matches.Text = Query.Text.Length == 0 ? "" : message.Count == 0 ? "결과 없음" : $"{message.Current} / {message.Count}";
                     break;
@@ -165,6 +165,9 @@ public sealed partial class MainWindow
                         case "F5": await RefreshAsync(); break;
                         case "KeyF": ShowSearch(); break;
                         case "KeyO": PickDocument(); break;
+                        case "KeyT" or "KeyW" or "nextTab" or "previousTab":
+                            if (Owner.Selected == this) Owner.TabCommand(message.Option);
+                            break;
                         case "Escape": Escape(); break;
                         case "F11": ToggleFocus(); break;
                         case "F3": ShowSearch(); Search(1); break;

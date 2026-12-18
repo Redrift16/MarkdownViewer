@@ -62,6 +62,23 @@ public sealed class DailyUseTests
     }
 
     [TestMethod]
+    public void ClearForgetsPathsAndPositionsOnly()
+    {
+        var path = Path.Combine(folder,"reading.json");
+        var history = new ReadingHistory(path);
+        var other = new ReadingHistory(path);
+        history.Remember(MainFile, new("end"));
+        history.Remember(Path.Combine(folder,"missing.md"), new("start"));
+        other.Clear();
+        Assert.IsEmpty(history.Read());
+        Assert.IsNull(history.Find(MainFile));
+        Assert.AreEqual("# 첫 본문\n\n원래 문장", File.ReadAllText(MainFile));
+        history.Clear();
+        other.Remember(MainFile, new("start"));
+        Assert.AreEqual("start", history.Find(MainFile)?.Edge);
+    }
+
+    [TestMethod]
     public async Task OpenReadOnlyFileAndPassOneEditorArgument()
     {
         var path = Path.Combine(folder,"예제 & 파일 (두 번째).md");

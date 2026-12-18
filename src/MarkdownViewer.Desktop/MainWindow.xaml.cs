@@ -3,182 +3,259 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.Windows.AppLifecycle;
-using Microsoft.Windows.Storage.Pickers;
-using Windows.ApplicationModel.Activation;
+using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.System;
+using Windows.UI;
 
 namespace MarkdownViewer.Desktop;
 
 public sealed partial class MainWindow : Window
 {
-    private static readonly string DataFolder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MarkdownViewer");
-    private readonly string settingsPath = Path.Combine(DataFolder, "settings.json");
-    private readonly Preferences preferences;
-    private readonly DispatcherTimer saveTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
-    private readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    private LocalDocument? current;
-    private bool ready, started, focused, picking, closing;
-    private int request;
+    internal DocumentView? Selected => (Tabs.SelectedItem as TabViewItem)?.Tag as DocumentView;
+    internal IEnumerable<DocumentView> Views => Documents.Children.Cast<DocumentView>();
+    private bool waitingForDocument;
+    private bool closed;
+    private MainWindow? tearOutWindow;
 
     public MainWindow()
     {
-        preferences = Preferences.Load(settingsPath);
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(ReaderTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "MarkdownViewer.ico"));
         var screen = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var size = new SizeInt32(Math.Min(1340, screen.Width - 40), Math.Min(920, screen.Height - 48));
-        AppWindow.MoveAndResize(new RectInt32(screen.X + (screen.Width-size.Width)/2,
-            screen.Y + (screen.Height-size.Height)/2, size.Width, size.Height));
+        int offset = App.Windows.Count % 5 * 24;
+        AppWindow.MoveAndResize(new RectInt32(
+            screen.X + Math.Min(screen.Width-size.Width, (screen.Width-size.Width)/2 + offset),
+            screen.Y + Math.Min(screen.Height-size.Height, (screen.Height-size.Height)/2 + offset),
+            size.Width, size.Height));
         if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.PreferredMinimumWidth = 400;
-        ConfigureMenus();
-        ConfigureFileCommands();
-        historyTimer.Tick += (_, _) => SaveReading();
-        Shell.SizeChanged += (_, args) => OpenLabel.Visibility =
-            args.NewSize.Width < 560 ? Visibility.Collapsed : Visibility.Visible;
-        ApplyPreferences();
-        saveTimer.Tick += (_, _) => Save();
-        searchTimer.Tick += (_, _) => Search(0);
+        App.Windows.Add(this);
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState == WindowActivationState.Deactivated || closed) return;
+            App.Windows.Remove(this);
+            App.Windows.Add(this);
+        };
         Closed += (_, _) =>
         {
-            closing = true;
-            searchTimer.Stop();
-            watcher?.Dispose();
-            CancelUpdate();
-            SaveReading();
-            if (saveTimer.IsEnabled) Save();
-            Browser.Close();
+            closed = true;
+            foreach (var view in Views.ToArray()) view.ShutDown();
+            App.Closed(this);
         };
+        ApplyPreferences();
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs args)
+    internal async void Start(string? path)
     {
-        if (started) return;
-        started = true;
-        try
+        waitingForDocument = path != null;
+        AddDocument(path);
+        if (path is null) Activate();
+        else if (waitingForDocument)
         {
-            await InitializeReaderAsync();
+            // Keep the shell reachable even if WebView2 initialization stalls.
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            Reveal();
         }
-        catch (Exception ex)
+    }
+
+    internal void Reveal()
+    {
+        if (closed || !waitingForDocument) return;
+        waitingForDocument = false;
+        Activate();
+    }
+
+    internal void BringForward()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+            presenter.Restore();
+        Activate();
+    }
+
+    internal Task OpenFileAsync(string path)
+    {
+        if (closed) return Task.CompletedTask;
+        if (Selected is { } view && (!App.Settings.UseTabs || view.IsEmpty)) return view.OpenAsync(path);
+        AddDocument(path);
+        return Task.CompletedTask;
+    }
+
+    private void AddDocument(string? path)
+    {
+        var view = new DocumentView(this);
+        Attach(view, Tabs.TabItems.Count);
+        view.Start(path);
+    }
+
+    // Keep the WebView and its watcher alive when switching tabs. The TabView owns just the strip.
+    private void Attach(DocumentView view, int index)
+    {
+        view.Owner = this;
+        view.ApplyPreferences();
+        Documents.Children.Add(view);
+        Tabs.TabItems.Insert(Math.Clamp(index, 0, Tabs.TabItems.Count), view.Tab);
+        Tabs.SelectedItem = view.Tab;
+        ShowSelected();
+    }
+
+    private void Remove(DocumentView view)
+    {
+        Documents.Children.Remove(view);
+        Tabs.TabItems.Remove(view.Tab);
+        if (Tabs.TabItems.Count > 0 && Selected is null) Tabs.SelectedIndex = 0;
+        ShowSelected();
+    }
+
+    private void SelectionChanged(object sender, SelectionChangedEventArgs e) => ShowSelected();
+
+    private void ShowSelected()
+    {
+        if (closed || Documents is null || Selected is not { } selected) return;
+        foreach (var view in Views)
         {
-            Busy.Visibility = Visibility.Collapsed;
-            Warn("읽기 화면을 시작할 수 없습니다. WebView2 Runtime과 앱 파일을 확인해 주세요. " + ex.Message);
-            return;
+            if (view != selected && view.Visibility == Visibility.Visible) view.DismissMenus();
+            view.Visibility = view == selected ? Visibility.Visible : Visibility.Collapsed;
         }
-        if (request == 0 && StartupDocument() is { } path) await OpenAsync(path);
-        else if (pending is null) Busy.Visibility = Visibility.Collapsed;
+        UpdateTitle();
     }
 
-    private static string? StartupDocument()
+    internal void UpdateTitle()
     {
-        var activation = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
-        if (activation.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs file)
-            return file.Files.FirstOrDefault()?.Path;
-
-        // Full-trust shell associations and the development EXE also accept a plain path.
-        return Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(LocalDocument.IsMarkdown);
+        var active = Selected;
+        var filename = active?.Filename;
+        Title = filename is null ? "MarkdownViewer" : filename + " — MarkdownViewer";
+        ReaderTitleBar.Title = filename ?? "MarkdownViewer";
+        ReaderTitleBar.Subtitle = filename is null ? "" : "MarkdownViewer";
+        ReaderTitleBar.IsBackButtonEnabled = active?.CanGoBack == true;
+        Tabs.Visibility = App.Settings.UseTabs && active?.IsFocusedMode != true
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void Warn(string message)
+    private async void BackRequested(TitleBar sender, object args)
     {
-        if (closing) return;
-        Warning.Message = message;
-        Warning.IsOpen = true;
+        if (Selected is { } selected) await selected.GoBackAsync();
     }
 
-    private async Task<string?> PickAsync(params string[] filters)
+    private void AddClicked(TabView sender, object args) => Selected?.PickDocument();
+
+    private void TabCloseRequested(TabView sender, TabViewTabCloseRequestedEventArgs args)
     {
-        if (picking) return null;
-        picking = true;
-        try
+        if (args.Tab.Tag is DocumentView view) CloseTab(view);
+    }
+
+    private void CloseTab(DocumentView view)
+    {
+        if (Tabs.TabItems.Count == 1) { Close(); return; }
+        Remove(view);
+        view.ShutDown();
+    }
+
+    private void TabKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (Tabs.Visibility != Visibility.Visible || Selected is null) return;
+        args.Handled = true;
+        TabCommand(sender.Key switch
         {
-            var picker = new FileOpenPicker(AppWindow.Id);
-            foreach (var filter in filters) picker.FileTypeFilter.Add(filter);
-            return (await picker.PickSingleFileAsync())?.Path;
-        }
-        catch (Exception ex)
+            VirtualKey.T => "KeyT",
+            VirtualKey.W => "KeyW",
+            _ => sender.Modifiers.HasFlag(VirtualKeyModifiers.Shift) ? "previousTab" : "nextTab"
+        });
+    }
+
+    internal void TabCommand(string command)
+    {
+        if (Tabs.Visibility != Visibility.Visible || Selected is not { } view) return;
+        if (command == "KeyT") { view.PickDocument(); return; }
+        if (command == "KeyW") { CloseTab(view); return; }
+        int count = Tabs.TabItems.Count;
+        Tabs.SelectedIndex = (Tabs.SelectedIndex + count + (command == "previousTab" ? -1 : 1)) % count;
+        Selected?.FocusDocument();
+    }
+
+    private void TearOutWindowRequested(TabView sender, TabViewTabTearOutWindowRequestedEventArgs args)
+    {
+        // Keep the target until the paired event. Its NewWindowId can be zero on WinUI 2.7.
+        tearOutWindow = new MainWindow();
+        args.NewWindowId = tearOutWindow.AppWindow.Id;
+    }
+
+    private void TearOutRequested(TabView sender, TabViewTabTearOutRequestedEventArgs args)
+    {
+        var target = tearOutWindow;
+        tearOutWindow = null;
+        if (target is null) return;
+        if (args.Tabs.FirstOrDefault() is TabViewItem { Tag: DocumentView view }) target.MoveHere(view);
+        else target.Close();
+    }
+
+    private void ExternalDropping(TabView sender, TabViewExternalTornOutTabsDroppingEventArgs args)
+    {
+        args.AllowDrop = App.Settings.UseTabs && args.Tabs.FirstOrDefault() is TabViewItem { Tag: DocumentView };
+    }
+
+    private void ExternalDropped(TabView sender, TabViewExternalTornOutTabsDroppedEventArgs args)
+    {
+        if (args.Tabs.FirstOrDefault() is TabViewItem { Tag: DocumentView view })
+            MoveHere(view, args.DropIndex);
+    }
+
+    internal void MoveHere(DocumentView view, int index = int.MaxValue)
+    {
+        var source = view.Owner;
+        if (source == this || closed || source.closed) return;
+        view.DetachBrowser();
+        source.Remove(view);
+        Attach(view, index);
+        view.Start(null);
+        // Let the native tab drag finish processing before destroying its source window.
+        if (source.Tabs.TabItems.Count == 0)
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!source.closed && source.Tabs.TabItems.Count == 0) source.Close();
+            });
+    }
+
+    internal void ApplyPreferences()
+    {
+        if (!App.Settings.UseTabs)
         {
-            Warn("파일 선택기를 열지 못했습니다. " + ex.Message);
-            return null;
+            foreach (var other in Views.Where(v => v != Selected).ToArray())
+            {
+                var window = new MainWindow();
+                window.MoveHere(other);
+                window.Activate();
+            }
         }
-        finally { picking = false; }
+        Root.RequestedTheme = App.Settings.Theme switch
+        {
+            ColorMode.System => ElementTheme.Default,
+            ColorMode.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Light
+        };
+        UpdateTitle();
+        ApplyCaptionTheme();
+        foreach (var view in Views) view.ApplyPreferences();
     }
 
-    private async void PickDocument()
+    private void ThemeChanged(FrameworkElement sender, object args)
     {
-        if (await PickAsync(".md",".markdown",".mdown",".mkd") is { } path && !closing)
-            await OpenAsync(path);
+        if (Documents is null || closed) return;
+        ApplyCaptionTheme();
+        foreach (var view in Views) view.ApplyPreferences();
     }
 
-    private void OpenClicked(object sender, RoutedEventArgs e) => PickDocument();
-    private void OpenKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; PickDocument(); }
-    private void TocClicked(object sender, RoutedEventArgs e) => Send(new { kind = "toc", id = current?.Id });
-    private void FindClicked(object sender, RoutedEventArgs e) => ShowSearch();
-    private void FindKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; ShowSearch(); }
-    private void FocusKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; ToggleFocus(); }
-    private void EscapeKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
+    private void ApplyCaptionTheme()
     {
-        if (FindBar.Visibility == Visibility.Visible || focused) { e.Handled = true; Escape(); }
-    }
-
-    private void ShowSearch()
-    {
-        if (current is null) return;
-        FindBar.Visibility = Visibility.Visible;
-        Query.Focus(FocusState.Programmatic);
-        Query.SelectAll();
-    }
-
-    private void Search(int step, bool preservePosition = false)
-    {
-        searchTimer.Stop();
-        if (current is not null) Send(new { kind = "search", id = current.Id, query = Query.Text, step, preservePosition });
-    }
-
-    private void QueryChanged(object sender, TextChangedEventArgs e)
-    {
-        searchTimer.Stop();
-        searchTimer.Start();
-    }
-
-    private void QueryKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key is not (VirtualKey.Enter or VirtualKey.F3)) return;
-        var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift);
-        Search(shift.HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down) ? -1 : 1);
-        e.Handled = true;
-    }
-
-    private void CloseSearch(object sender, RoutedEventArgs e) => HideSearch();
-    private void PreviousMatch(object sender, RoutedEventArgs e) => Search(-1);
-    private void NextMatch(object sender, RoutedEventArgs e) => Search(1);
-    private void HideSearch()
-    {
-        FindBar.Visibility = Visibility.Collapsed;
-        Query.Text = Matches.Text = "";
-        Search(0);
-        Browser.Focus(FocusState.Programmatic);
-    }
-
-    private void Escape()
-    {
-        if (FindBar.Visibility == Visibility.Visible) HideSearch();
-        else if (focused) ToggleFocus();
-    }
-
-    private void FocusClicked(object sender, RoutedEventArgs args) => ToggleFocus();
-    private void ToggleFocus()
-    {
-        if (current is null) return;
-        focused = !focused;
-        Tools.Visibility = focused ? Visibility.Collapsed : Visibility.Visible;
-        Restore.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
-        if (FindBar.Visibility == Visibility.Visible) HideSearch();
-        UpdateReader();
-        Browser.Focus(FocusState.Programmatic);
+        if (ReaderTitleBar is null) return;
+        var caption = AppWindow.TitleBar;
+        bool dark = Root.ActualTheme == ElementTheme.Dark;
+        bool system = App.Settings.Theme == ColorMode.System;
+        ReaderTitleBar.Background = system ? null : new SolidColorBrush(dark
+            ? Color.FromArgb(255,32,32,32) : Color.FromArgb(255,249,249,249));
+        caption.ButtonForegroundColor = system ? null : dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+        caption.ButtonInactiveForegroundColor = system ? null : dark ? Microsoft.UI.Colors.LightGray : Microsoft.UI.Colors.DimGray;
     }
 }

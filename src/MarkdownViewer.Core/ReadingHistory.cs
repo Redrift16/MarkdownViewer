@@ -33,13 +33,24 @@ public sealed class ReadingHistory(string file)
 
     public ReadingMark? Find(string path) => Read().FirstOrDefault(r => Paths.Equals(r.Path, path))?.Mark;
 
+    private FileStream Lock()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        return new FileStream(file + ".lock", FileMode.OpenOrCreate, FileAccess.Write,
+            FileShare.None, 1, FileOptions.DeleteOnClose);
+    }
+
+    public void Clear()
+    {
+        using var gate = Lock();
+        File.Delete(file);
+    }
+
     public void Remember(string path, ReadingMark mark)
     {
         if (!mark.Valid) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
         // Multiple EXE instances may be reading different documents. Merge against the current list.
-        using var gate = new FileStream(file + ".lock", FileMode.OpenOrCreate, FileAccess.Write,
-            FileShare.None, 1, FileOptions.DeleteOnClose);
+        using var gate = Lock();
         var updated = Read().Where(r => !Paths.Equals(r.Path, path))
             .Prepend(new RecentFile(path, mark)).Take(Capacity);
         var temp = file + ".tmp";

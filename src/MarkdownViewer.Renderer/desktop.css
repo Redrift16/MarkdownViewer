@@ -2,7 +2,7 @@
 
 :root{--bar:0px}
 html[data-style] #progress{position:fixed;top:0;z-index:10}
-#reader:empty::before{content:'빈 문서입니다.';display:block;text-align:center;color:var(--dim);margin-top:20vh}
+html[data-font] #reader:empty::before{content:'빈 문서입니다.';display:block;text-align:center;color:var(--dim);margin-top:20vh}
 #reader input[type=checkbox]{appearance:auto;vertical-align:middle;width:1em;height:1em;margin:0;accent-color:var(--accent);background:none}
 #reader input[type=checkbox]::after{display:none}
 #reader .image.failed{background:var(--soft);padding:14px 18px;border-radius:8px;color:var(--dim);font-size:.9em}
@@ -24,14 +24,32 @@ html[data-style] #page #reader>:not(hr){width:100%}
 html[data-style] #page .filebar .filename{flex:0 1 auto;max-width:65%}
 @media(min-width:801px){
   html[data-style]:not(.focus,.outline-open) #layout #page{padding-inline:64px}
-  html[data-style=B].docked #layout #page{padding-right:32px}
+  html[data-style=B].docked[data-toc-side=left] #layout #page{padding-left:32px}
+}
+/* Reader placement overrides the side built into the comparison presets. */
+html.docked[data-toc-side] #layout #toc{right:auto}
+html.docked[data-toc-side=left] #layout #toc{order:0}
+html.docked[data-toc-side=right] #layout #toc{order:1}
+html.docked[data-toc-side=right] #jump{right:calc(var(--rail,278px) + 12px)}
+html[data-style=B].docked[data-toc-side=left] #layout #toc{
+  margin-inline:28px 0;border-left:none;border-right:1px solid var(--border)
+}
+html[data-style=B].docked[data-toc-side=right] #layout #toc{margin-right:0}
+html[data-style=D].docked[data-toc-side=right] #layout #toc{
+  border-right:none;border-left:1px solid var(--border)
+}
+html.outline-open[data-toc-side=left] #toc{right:auto;left:14px}
+@media(min-width:660px){
+  :root.outline-open[data-toc-side=left] #layout{padding-right:0;padding-left:calc(var(--panel-width) + 26px)}
 }
 ::highlight(matches){color:#2e2715;background:#ffe199}
 ::highlight(selected-match){color:#fff;background:#a0470e}
 #reader .codebox figcaption b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36%}
 #reader .codebox{min-width:0}
-@media(max-width:620px){
-  html.outline-open #toc{position:fixed;inset:0;max-height:none;width:100%;border-radius:0}
+@media(max-width:659px){
+  html.outline-open #toc{top:0;bottom:0;max-height:none;width:min(366px,90vw);border-radius:0}
+  html.outline-open[data-toc-side=left] #toc{left:0}
+  html.outline-open[data-toc-side=right] #toc{right:0}
 }
 @media(max-width:800px){
   #jump{display:none}

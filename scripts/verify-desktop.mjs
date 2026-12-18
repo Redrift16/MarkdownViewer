@@ -27,7 +27,8 @@ try {
   const send = data=>page.evaluate(cmd=>window.chrome.webview.dispatchEvent(new MessageEvent('message',{data:cmd})),data)
   const last = kind=>page.evaluate(k=>window.messages.findLast(m=>m.kind===k),kind)
   assert.ok(await last('ready'))
-  const state = {style:'A',theme:'light',focus:false,showToc:false,profile:{
+  assert.equal(await page.locator('#reader').evaluate(el=>getComputedStyle(el,'::before').content),'none')
+  const state = {style:'A',theme:'light',focus:false,showToc:false,tocOnRight:false,profile:{
     size:17,code:15,width:800,fullWidth:false,gap:18,leading:1.8,font:'sans',mono:'JetBrains',numbers:false,wrap:false}}
   const open = async (id, markdown,options={})=>{
     await send({kind:'open',id,state,...options,document:{filename:'test.md',markdown}})
@@ -46,6 +47,12 @@ try {
   }
   await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true})))
   assert.equal((await last('key')).option,'KeyF')
+  for(const [key,option] of [['Tab','nextTab'],['Tab','previousTab'],['t','KeyT'],['w','KeyW']]) {
+    await page.evaluate(({key,option})=>document.dispatchEvent(new KeyboardEvent('keydown',{
+      key,ctrlKey:true,shiftKey:option==='previousTab'
+    })),{key,option})
+    assert.equal((await last('key')).option,option)
+  }
   assert.equal((await last('complete')).diagrams,1)
   assert.equal((await last('asset')).target,'flow.svg')
   await send({kind:'image',id:'one',index:0,image:{mime:'image/svg+xml',content:svg}})
@@ -54,6 +61,8 @@ try {
   assert.equal(await page.locator('li input:checked').count(),1)
   for (const width of [1320,720,420]) {
     await page.setViewportSize({width,height:820})
+    // Let the resize handler finish before opening the next outline.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
     for (const style of 'ABCDEF') {
       const profile={...state.profile,numbers:style==='F'}
       const theme = style==='C'?'ivory':style==='F'?'dark':'light'
@@ -65,6 +74,17 @@ try {
       assert.equal(await page.locator('#toc').isVisible(),width>=1120)
       assert.equal((await last('tocVisibility')).visible,width>=1120)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),style+' '+width)
+      if(width<1120) await send({kind:'toc',id:'one'})
+      for (const tocOnRight of [false,true]) {
+        await send({kind:'state',id:'one',state:{...state,style,profile,theme,showToc:true,tocOnRight}})
+        const outline=await page.locator('#toc').boundingBox()
+        const body=await page.locator('#reader').boundingBox()
+        if(width<660) assert.equal(outline.x>0,tocOnRight)
+        else assert.ok(tocOnRight ? outline.x>=body.x+body.width : outline.x+outline.width<=body.x,
+          JSON.stringify({style,width,tocOnRight,outline,body}))
+        assert.ok(outline.x>=0 && outline.x+outline.width<=width)
+      }
+      if(width<1120) await page.click('#tocClose')
     }
   }
   await send({kind:'toc',id:'one'})
@@ -127,6 +147,13 @@ try {
     '| 항목 | 설명 | 기간 | 긴 값 |\n|---|---|---|---|\n| 예시 | 줄 바꿈이 필요한 여러 단어를 한 셀에 넣습니다. | 30분 | `'+
     'a'.repeat(130)+'` |'].join('\n\n')
   await open('layout',sample)
+  for (const [theme,font,body,mono] of [['ivory','serif','Myeongjo','Consolas'],['dark','system','Malgun Gothic','Cascadia Mono'],['light','sans','Pretendard','JetBrains']]) {
+    await send({kind:'state',id:'layout',state:{...state,theme,profile:{...state.profile,font,mono}}})
+    assert.equal(await page.getAttribute('html','data-theme'),theme)
+    const firstFont=selector=>page.locator(selector).evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0].replaceAll('"',''))
+    assert.equal(await firstFont('#reader > p'),body)
+    assert.equal(await firstFont('pre code'),mono)
+  }
   const layout = (style,width,fullWidth=false,showToc=false,focus=false)=>send({kind:'state',id:'layout',
     state:{...state,style,showToc,focus,profile:{...state.profile,width,fullWidth}}})
   for(const style of 'ABCDEF') {
@@ -206,6 +233,16 @@ try {
   await page.evaluate(()=>scrollTo(0,0))
   await send({kind:'restore',id:'return',mark})
   assert.ok(Math.abs(await top()-at)<2,'back')
+  const wrapping = lines.map((_,i)=>'창 너비를 바꿔도 읽던 문장을 유지합니다. '.repeat(5)+i)
+  await open('resize','# 문단 위치\n\n'+wrapping.join('\n\n'))
+  const paragraph=page.locator('#reader > p').nth(40)
+  await paragraph.evaluate(el=>el.scrollIntoView())
+  await page.waitForFunction(()=>window.messages.some(m=>m.kind==='position' && m.id==='resize' && m.mark.index===41))
+  for (const width of [460,1320]) {
+    await page.setViewportSize({width,height:640})
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    assert.ok(Math.abs(await paragraph.evaluate(el=>el.getBoundingClientRect().top))<2,'reading position at '+width)
+  }
   const code = rows=>'# 소스\n\n```js\n'+rows.join('\n')+'\n```'
   await open('code',code(lines))
   const target = page.locator('.line').filter({hasText:'row 48'})
@@ -213,7 +250,8 @@ try {
   await open('code-updated',code(['new line',...lines]),{reload:true,automatic:true})
   assert.ok(Math.abs(await target.evaluate(node=>node.getBoundingClientRect().top)+4)<2,'code line after insertion')
   await open('empty','')
+  assert.match(await page.locator('#reader').evaluate(el=>getComputedStyle(el,'::before').content),/빈 문서/)
   await send({kind:'state',id:'empty',state})
   assert.deepEqual(errors,[])
-  console.log('Desktop renderer passed: 18 layouts, images, diagrams, search, keys, links, history, reload, code/table position, stale messages, empty and unsafe inputs')
+  console.log('Desktop renderer passed: 18 layouts, left/right outline, themes, fonts, images, diagrams, search, keys, links, history, reload, code/table position, stale messages, empty and unsafe inputs')
 } finally { await browser.close() }

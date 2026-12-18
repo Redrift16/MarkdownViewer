@@ -1,17 +1,18 @@
 using MarkdownViewer.Core;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 
 namespace MarkdownViewer.Desktop;
 
-public sealed partial class MainWindow
+public sealed partial class DocumentView
 {
-    private enum Navigation { Open, Link, Back, Refresh, Automatic }
+    private enum Navigation { Open, Link, Back, Refresh, Automatic, Reattach }
     private sealed record Visit(string Path, string Root, ReadingMark Mark);
     private sealed record PageRequest(LocalDocument Document, string Root, Navigation Mode,
         ReadingMark? Mark = null, string? Fragment = null);
 
-    private readonly ReadingHistory history = new(Path.Combine(DataFolder, "reading.json"));
+    private readonly ReadingHistory history = App.History;
     private readonly DispatcherTimer historyTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly List<Visit> back = [];
     private readonly Dictionary<string, string> chosenImages = [];
@@ -20,12 +21,21 @@ public sealed partial class MainWindow
     private PageRequest? pending;
     private DocumentChanges? watcher;
     private CancellationTokenSource? updating;
-    private bool opening, changedWhileOpening, historyDirty;
+    private bool opening, changedWhileOpening, historyDirty, historyCleared;
+
+    private void ForgetReading()
+    {
+        historyTimer.Stop();
+        historyDirty = false;
+        historyCleared = true;
+        RefreshRecent();
+    }
 
     private void Remember(ReadingMark? mark)
     {
         if (current is null || mark is not { Valid: true }) return;
         reading = mark;
+        if (historyCleared) return;
         historyDirty = true;
         historyTimer.Stop();
         historyTimer.Start();
@@ -53,17 +63,17 @@ public sealed partial class MainWindow
         if (back.LastOrDefault() == visit) return;
         if (back.Count == 100) back.RemoveAt(0);
         back.Add(visit);
-        ReaderTitleBar.IsBackButtonEnabled = true;
+        Owner.UpdateTitle();
     }
 
-    private async Task GoBackAsync()
+    internal async Task GoBackAsync()
     {
         if (opening || current is null || back.Count == 0) return;
         var visit = back[^1];
         if (StringComparer.OrdinalIgnoreCase.Equals(current.FullPath, visit.Path))
         {
             back.RemoveAt(back.Count-1);
-            ReaderTitleBar.IsBackButtonEnabled = back.Count > 0;
+            Owner.UpdateTitle();
             if (FindBar.Visibility == Visibility.Visible) HideSearch();
             Send(new { kind = "restore", id = current.Id, mark = visit.Mark });
             Remember(visit.Mark);
@@ -90,15 +100,17 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task OpenAsync(string path, Navigation mode = Navigation.Open,
+    internal Task OpenAsync(string path) => OpenAsync(path, Navigation.Open);
+
+    private async Task OpenAsync(string path, Navigation mode,
         string? scope = null, ReadingMark? mark = null, string? fragment = null)
     {
         if (closing) return;
         int version = ++request;
         CancelUpdate();
+        pending = null;
         opening = true;
         Warning.IsOpen = false;
-        Busy.Visibility = Visibility.Visible;
         try
         {
             var document = await LocalDocument.OpenAsync(path);
@@ -133,18 +145,19 @@ public sealed partial class MainWindow
         current = page.Document;
         pending = null;
         opening = false;
-        Title = current.Filename + " — MarkdownViewer";
-        ReaderTitleBar.Title = current.Filename;
-        ReaderTitleBar.Subtitle = "MarkdownViewer";
+        Tab.Header = current.Filename;
+        ToolTipService.SetToolTip(Tab, current.FullPath);
+        if (page.Mode is Navigation.Open or Navigation.Link or Navigation.Back) historyCleared = false;
         Welcome.Visibility = Visibility.Collapsed;
-        ReaderTitleBar.IsBackButtonEnabled = back.Count > 0;
+        Owner.UpdateTitle();
         TocButton.IsEnabled = message.Headings > 0;
         EditButton.IsEnabled = RefreshButton.IsEnabled = FindButton.IsEnabled = FocusButton.IsEnabled = true;
         Remember(message.Mark is { Valid:true } ? message.Mark : new("start"));
         if (!same) SaveReading();
-        if (page.Mode != Navigation.Automatic) HideSearch();
+        if (page.Mode is not (Navigation.Automatic or Navigation.Reattach)) HideSearch();
         else if (FindBar.Visibility == Visibility.Visible) Search(0, preservePosition:true);
         UpdateReader();
+        Owner.Reveal();
         if (!same || watcher is null || page.Mode == Navigation.Refresh) Watch(current);
         else if (changedWhileOpening) ScheduleUpdate();
         changedWhileOpening = false;
@@ -154,8 +167,14 @@ public sealed partial class MainWindow
     {
         pending = null;
         opening = false;
-        Busy.Visibility = Visibility.Collapsed;
+        if (current is null)
+        {
+            Welcome.Visibility = Visibility.Visible;
+            Tab.Header = "시작";
+            RefreshRecent();
+        }
         Warn(error);
+        Owner.Reveal();
         if (changedWhileOpening)
         {
             changedWhileOpening = false;
@@ -209,7 +228,7 @@ public sealed partial class MainWindow
             if (document.Markdown == previous.Markdown) return;
             opening = true;
             pending = new(document, root, Navigation.Automatic);
-            Display(pending);
+            if (ready) Display(pending);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -222,7 +241,6 @@ public sealed partial class MainWindow
 
     private Task RefreshAsync() => current is null || opening
         ? Task.CompletedTask : OpenAsync(current.FullPath, Navigation.Refresh, root);
-    private async void BackRequested(Microsoft.UI.Xaml.Controls.TitleBar sender, object args) => await GoBackAsync();
     private async void RefreshClicked(object sender, RoutedEventArgs e) => await RefreshAsync();
     private async void BackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
     {

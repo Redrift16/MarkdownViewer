@@ -15,7 +15,8 @@ if ($Version.Revision -lt 0) { throw '패키지 버전은 네 부분으로 지�
 function Get-ReleaseCommit {
     $commit = git rev-parse --verify HEAD
     if ($LASTEXITCODE) { throw '설치본을 만들 로컬 커밋이 필요합니다.' }
-    $changes = git status --porcelain=v1 --untracked-files=all -- src scripts packaging 'design/*.css' `
+    # Match the desktop project's design\*.css input without including nested design studies.
+    $changes = git status --porcelain=v1 --untracked-files=all -- src scripts packaging ':(glob)design/*.css' `
         package.json package-lock.json 'Directory.Build.*' Directory.Packages.props global.json
     if ($LASTEXITCODE) { throw '빌드 입력의 Git 상태를 확인하지 못했습니다.' }
     if ($changes) { throw "설치본에 필요한 변경을 먼저 커밋하세요.`n$($changes -join "`n")" }
@@ -75,7 +76,7 @@ function New-SignedPackage([string]$stage, [string]$msix) {
     $bin = "$project\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64"
     Copy-Item -Path "$bin\*.xbf" -Destination $stage
     Copy-Item -LiteralPath "$bin\MarkdownViewer.pri" -Destination "$stage\resources.pri"
-    foreach ($asset in 'MarkdownViewer.exe','App.xbf','MainWindow.xbf','resources.pri','coreclr.dll',
+    foreach ($asset in 'MarkdownViewer.exe','App.xbf','MainWindow.xbf','DocumentView.xbf','resources.pri','coreclr.dll',
         'Microsoft.ui.xaml.dll','Reader\index.html','Assets\MarkdownViewer.ico','Assets\Square44x44Logo.png',
         'Assets\Square44x44Logo.targetsize-24_altform-unplated.png',
         'Assets\Square44x44Logo.targetsize-24_altform-lightunplated.png') {

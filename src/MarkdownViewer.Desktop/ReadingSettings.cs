@@ -2,12 +2,13 @@ using MarkdownViewer.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
 namespace MarkdownViewer.Desktop;
 
-public sealed partial class MainWindow
+public sealed partial class DocumentView
 {
     private static readonly string[] Names = ["대화창", "개발 블로그", "전자책", "GitHub 문서", "Notion 문서", "개발자 학습"];
     private static readonly string[] Descriptions = [
@@ -48,9 +49,7 @@ public sealed partial class MainWindow
         };
         StyleButton.Flyout = menu;
 
-        var settings = new Flyout();
-        settings.Opening += (_, _) => settings.Content = CreateOptions();
-        SettingsButton.Flyout = settings;
+        settings.FlyoutPresenterStyle = (Style)Shell.Resources["SettingsPresenter"];
     }
 
     private static FrameworkElement Preview(ReadingStyle style)
@@ -84,18 +83,46 @@ public sealed partial class MainWindow
         return paper;
     }
 
-    private ScrollViewer CreateOptions()
+    private readonly Flyout settings = new() { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+
+    private void SettingsClicked(object sender, RoutedEventArgs e)
     {
-        var panel = new StackPanel { Width = 286, Spacing = 12 };
-        var scroll = new ScrollViewer { Content = panel, MaxHeight = Math.Max(180,Shell.ActualHeight-150) };
+        // The button may itself live inside the overflow popup. Anchor to the stable toolbar.
+        Tools.IsOpen = false;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (closing || !IsLoaded || Owner.Selected != this) return;
+            settings.Content = CreateOptions();
+            settings.ShowAt(Tools);
+        });
+    }
+
+    private void TabsClicked(object sender, RoutedEventArgs e)
+    {
+        Tools.IsOpen = false;
+        preferences.UseTabs = TabsButton.IsChecked == true;
+        Changed();
+        Owner.Activate();
+    }
+
+    private StackPanel CreateOptions()
+    {
+        var panel = new StackPanel { Width = Math.Clamp(Shell.ActualWidth - 76, 168, 300), Spacing = 12 };
         void TitleText(string value) => panel.Children.Add(new TextBlock { Text = value, FontSize = 16,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         void Choice(string label, string[] choices, int selected, Action<int> assign)
         {
-            var combo = new ComboBox { Header = label, ItemsSource = choices, SelectedIndex = selected,
-                HorizontalAlignment = HorizontalAlignment.Stretch };
-            combo.SelectionChanged += (_, _) => { if (combo.SelectedIndex >= 0) { assign(combo.SelectedIndex); Changed(); } };
-            panel.Children.Add(combo);
+            var options = new RadioButtons { Header = label, MaxColumns = 2 };
+            foreach (var choice in choices) options.Items.Add(choice);
+            options.SelectedIndex = selected;
+            options.SelectionChanged += (_, _) =>
+            {
+                if (options.SelectedIndex < 0 || selected == options.SelectedIndex) return;
+                selected = options.SelectedIndex;
+                assign(selected);
+                Changed();
+            };
+            panel.Children.Add(options);
         }
         Slider Range(string label, double value, double min, double max, double step, Action<double> assign)
         {
@@ -123,6 +150,8 @@ public sealed partial class MainWindow
         TitleText("읽기 설정");
         Choice("색상 테마 · 모든 스타일", ["시스템 설정 따르기", "밝게", "어둡게", "아이보리"],
             (int)preferences.Theme, i => preferences.Theme = (ColorMode)i);
+        Choice("목차 위치 · 모든 스타일", ["왼쪽", "오른쪽"], preferences.TocOnRight ? 1 : 0,
+            i => preferences.TocOnRight = i == 1);
         TitleText(Names[(int)preferences.Style] + " 설정");
         var p = preferences.Current;
         var widthSlider = Range("페이지 너비", p.Width, Typography.MinimumWidth, Typography.MaximumWidth, 10,
@@ -146,56 +175,18 @@ public sealed partial class MainWindow
         Option("코드 줄바꿈", p.Wrap, v => preferences.Current = preferences.Current with { Wrap = v });
         Option("코드 줄 번호", p.Numbers, v => preferences.Current = preferences.Current with { Numbers = v });
         var reset = new Button { Content = "이 스타일의 기본값 복원", HorizontalAlignment = HorizontalAlignment.Stretch };
-        reset.Click += (_, _) => { preferences.ResetCurrent(); Changed(); SettingsButton.Flyout.Hide(); };
+        reset.Click += (_, _) => { preferences.ResetCurrent(); Changed(); settings.Hide(); };
         panel.Children.Add(reset);
-        return scroll;
+        return panel;
     }
 
-    private void ThemeChanged(FrameworkElement sender, object args)
-    {
-        ApplyCaptionTheme();
-        UpdateReader();
-    }
-
-    private void ApplyCaptionTheme()
-    {
-        if (ReaderTitleBar is null) return;
-        var caption = AppWindow.TitleBar;
-        bool dark = Shell.ActualTheme == ElementTheme.Dark;
-        bool system = preferences.Theme == ColorMode.System;
-        ReaderTitleBar.Background = system ? null : new SolidColorBrush(dark
-            ? Color.FromArgb(255,32,32,32) : Color.FromArgb(255,249,249,249));
-        caption.ButtonForegroundColor = system ? null : dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
-        caption.ButtonInactiveForegroundColor = system ? null : dark ? Microsoft.UI.Colors.LightGray : Microsoft.UI.Colors.DimGray;
-    }
-
-    private void ApplyPreferences()
+    internal void ApplyPreferences()
     {
         StyleButton.Content = Names[(int)preferences.Style];
-        Shell.RequestedTheme = preferences.Theme switch
-        {
-            ColorMode.System => ElementTheme.Default,
-            ColorMode.Dark => ElementTheme.Dark,
-            _ => ElementTheme.Light
-        };
-        ApplyCaptionTheme();
+        TabsButton.IsChecked = preferences.UseTabs;
+        MoveButton.Visibility = preferences.UseTabs ? Visibility.Visible : Visibility.Collapsed;
         UpdateReader();
     }
 
-    private void Changed()
-    {
-        ApplyPreferences();
-        saveTimer.Stop();
-        saveTimer.Start();
-    }
-
-    private void Save()
-    {
-        saveTimer.Stop();
-        try { preferences.Save(settingsPath); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Warn("설정을 저장할 수 없습니다. " + ex.Message);
-        }
-    }
+    private static void Changed() => App.ChangeSettings();
 }

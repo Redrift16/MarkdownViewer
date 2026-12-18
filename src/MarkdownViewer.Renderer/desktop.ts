@@ -5,7 +5,7 @@ import {configureDetail, copyText} from './interactions'
 import {icon, type Icon} from './icons'
 
 type State = {
-  style: string; theme: string; focus: boolean; showToc: boolean
+  style: string; theme: string; focus: boolean; showToc: boolean; tocOnRight: boolean
   profile: { font:string; mono:string; size:number; code:number; leading:number; gap:number; width:number; fullWidth:boolean; wrap:boolean; numbers:boolean }
 }
 type Command =
@@ -33,6 +33,9 @@ let headings:HTMLElement[] = []
 let images:HTMLElement[] = []
 let search = new DocumentSearch(reader)
 let position = new ReadingPosition(reader, ()=>0)
+let lastMark:ReadingMark = {edge:'start'}
+let viewportWidth = innerWidth
+let wasWide = wide.matches
 let current = -1
 let state:State
 let id = ''
@@ -85,6 +88,7 @@ function apply() {
   root.dataset.style = state.style
   root.dataset.theme = state.theme
   root.dataset.font = p.font
+  root.dataset.tocSide = state.tocOnRight ? 'right' : 'left'
   root.style.setProperty('--mono', `"${p.mono}", JetBrains, Consolas, "Malgun Gothic", monospace`)
   for (const key of ['size','code','gap'] as const) root.style.setProperty('--'+key,p[key]+'px')
   root.style.setProperty('--width', p.fullWidth ? '100%' : p.width+'px')
@@ -117,6 +121,7 @@ function go(index:number, remember=true) {
   if (index<0) scrollTo(0,0)
   else if (index>=headings.length) scrollTo(0,root.scrollHeight)
   else headings[index].scrollIntoView({block:'start'})
+  lastMark = position.bookmark()
   track()
   if (remember && before!==scrollY) send('visit',{mark})
 }
@@ -152,6 +157,8 @@ async function open(cmd:Extract<Command,{kind:'open'}>) {
   CSS.highlights.clear()
   id = cmd.id
   state = cmd.state
+  viewportWidth = innerWidth
+  wasWide = wide.matches
   floating = false
   $('.filename').textContent = cmd.document.filename
   images = [...reader.querySelectorAll<HTMLElement>('.image')]
@@ -166,7 +173,8 @@ async function open(cmd:Extract<Command,{kind:'open'}>) {
   } else if (saved) position.restore(saved)
   if (cmd.automatic) notice('문서 변경 사항을 반영했습니다.')
   track()
-  send('displayed',{headings:headings.length,previous,mark:position.bookmark()})
+  lastMark = position.bookmark()
+  send('displayed',{headings:headings.length,previous,mark:lastMark})
   images.forEach((span,index)=>send('asset',{index,target:span.dataset.target}))
   const y = scrollY
   await document.fonts.ready
@@ -214,16 +222,30 @@ function imageResult(cmd:Extract<Command,{kind:'image'}>) {
 $('#up').onclick = ()=>go(headings[current]?.getBoundingClientRect().top < -1 ? current : current-1)
 $('#down').onclick = ()=>go(current+1)
 $('#tocClose').onclick = toggleContents
-wide.onchange = ()=>{ if (id) change(()=>{floating=false; apply()}) }
 let markTimer = 0
 window.addEventListener('scroll',()=>{
   track()
   if (id && !markTimer) markTimer = window.setTimeout(()=>{
     markTimer = 0
-    send('position',{mark:position.bookmark()})
+    if (!innerWidth || innerWidth !== viewportWidth) return
+    lastMark = position.bookmark()
+    send('position',{mark:lastMark})
   },80)
 },{passive:true})
-window.addEventListener('resize',track)
+window.addEventListener('resize',()=>{
+  if (!id || !innerWidth || !innerHeight) return
+  // A resize event arrives after text has reflowed. Use the last mark from the old width.
+  if (innerWidth !== viewportWidth) {
+    viewportWidth = innerWidth
+    if (wide.matches !== wasWide) {
+      wasWide = wide.matches
+      floating = false
+      apply()
+    }
+    position.restore(lastMark)
+  }
+  track()
+})
 // Some drags are delivered to the embedded browser. Only pass files supplied by the drop.
 document.addEventListener('dragover', e=>{
   if (!e.dataTransfer?.types.includes('Files')) return
@@ -279,15 +301,20 @@ document.addEventListener('keydown', e=>{
   if (el instanceof HTMLElement && el.matches('a[data-target]') && ['Enter',' '].includes(e.key)) {e.preventDefault(); el.click()}
   if (dialog.open || !id) return
   if (e.key==='Escape' && floating) {toggleContents(); return}
+  if (e.ctrlKey && !e.altKey && e.key==='Tab') {
+    e.preventDefault()
+    if (!e.repeat) send('key',{option:e.shiftKey ? 'previousTab' : 'nextTab'})
+    return
+  }
   // WebView2 can receive a virtual key without a physical scan code.
   const key = e.ctrlKey && !e.altKey && !e.shiftKey
-    ? (['KeyF','KeyO'].includes(e.code) ? e.code : 'Key'+e.key.toUpperCase())
+    ? (['KeyF','KeyO','KeyT','KeyW'].includes(e.code) ? e.code : 'Key'+e.key.toUpperCase())
     : e.key
   if (e.altKey && key==='ArrowLeft') {
     e.preventDefault()
     if (!e.repeat) send('key',{option:'back'})
   }
-  if (['Escape','F11','F3','F5','KeyF','KeyO'].includes(key)) {
+  if (['Escape','F11','F3','F5','KeyF','KeyO','KeyT','KeyW'].includes(key)) {
     e.preventDefault()
     if (!e.repeat || key==='F3') send('key',{option:e.shiftKey && key==='F3' ? 'previous' : key})
   }
@@ -303,6 +330,7 @@ chrome.webview.addEventListener('message',({data:cmd})=>{
   switch (cmd.kind) {
     case 'restore':
       if (floating) {floating=false; apply()}
+      lastMark = cmd.mark
       position.restore(cmd.mark)
       track()
       break

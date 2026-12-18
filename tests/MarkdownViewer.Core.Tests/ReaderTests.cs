@@ -31,9 +31,13 @@ public sealed class ReaderTests
             File.WriteAllText(path, """{"style":"B","profiles":{"B":{"toc":true,"width":770,"size":19}}}""");
             var p = Preferences.Load(path);
             Assert.IsFalse(p.ShowToc);
+            Assert.IsTrue(p.UseTabs);
+            Assert.IsFalse(p.TocOnRight);
             Assert.AreEqual(770, p.Current.Width);
             Assert.AreEqual(19, p.Current.Size);
             p.ShowToc = true;
+            p.UseTabs = false;
+            p.TocOnRight = true;
             p.Current = p.Current with { Width = 2000, FullWidth = true };
             p.Style = ReadingStyle.F;
             p.Current = p.Current with { Width = 320 };
@@ -47,6 +51,8 @@ public sealed class ReaderTests
             Assert.IsTrue(read.Current.FullWidth);
             read.ResetCurrent();
             Assert.IsTrue(read.ShowToc);
+            Assert.IsFalse(read.UseTabs);
+            Assert.IsTrue(read.TocOnRight);
             Assert.IsFalse(read.Current.FullWidth);
         }
         finally { File.Delete(path); }

@@ -34,7 +34,7 @@ function Assert-BuildFailure([string]$Version, [string]$Expected) {
 }
 
 try {
-    $files = git -C $root -c core.quotepath=false ls-files -- .gitignore src packaging scripts 'design/*.css' package.json package-lock.json
+    $files = git -C $root -c core.quotepath=false ls-files -- .gitignore src packaging scripts ':(glob)design/*.css' package.json package-lock.json
     if ($LASTEXITCODE) { throw '빌드 입력 조회 실패' }
     foreach ($file in $files) {
         $path = Join-Path $sandbox $file
@@ -71,6 +71,12 @@ try {
     Set-Content -LiteralPath $untracked -Value '// test'
     Assert-BuildFailure '1.0.10.0' '먼저 커밋'
     Remove-Item -LiteralPath $untracked
+    $stylesheet = "$sandbox\design\Untracked.css"
+    Set-Content -LiteralPath $stylesheet -Value '/* test */'
+    Assert-BuildFailure '1.0.10.0' '먼저 커밋'
+    # 앱에서 사용하지 않는 하위 폴더의 시안은 패키징을 막지 않습니다.
+    New-Item -ItemType Directory -Path "$sandbox\design\icons" | Out-Null
+    Move-Item -LiteralPath $stylesheet -Destination "$sandbox\design\icons\gallery.css"
     # Git이 태그를 쓰는 마지막 단계에서만 이름 충돌이 일어나도록 합니다.
     Invoke-TestGit tag 'v1.0.10.0/blocked'
     Assert-BuildFailure '1.0.10.0' '태그 v1.0.10.0 생성에 실패'

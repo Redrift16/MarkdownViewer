@@ -8,7 +8,7 @@ using Windows.Storage;
 
 namespace MarkdownViewer.Desktop;
 
-public sealed partial class MainWindow
+public sealed partial class DocumentView
 {
     private void ConfigureFileCommands()
     {
@@ -25,28 +25,34 @@ public sealed partial class MainWindow
             {
                 var item = new MenuFlyoutItem { Text = Path.GetFileName(file.Path) + "  ·  " + Path.GetDirectoryName(file.Path) };
                 ToolTipService.SetToolTip(item, file.Path);
-                item.Click += async (_, _) => await OpenAsync(file.Path);
+                item.Click += async (_, _) => await Owner.OpenFileAsync(file.Path);
                 recent.Items.Add(item);
             }
-            if (recent.Items.Count == 0)
+            if (recent.Items.Count > 0)
+            {
+                recent.Items.Add(new MenuFlyoutSeparator());
+                var clear = new MenuFlyoutItem { Text = "최근 문서 목록 지우기", Icon = new SymbolIcon(Symbol.Clear) };
+                ToolTipService.SetToolTip(clear, "저장된 읽기 위치도 함께 지웁니다. 문서 파일은 유지됩니다.");
+                clear.Click += (_, _) =>
+                {
+                    try
+                    {
+                        history.Clear();
+                        foreach (var view in App.Windows.SelectMany(w => w.Views)) view.ForgetReading();
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        Warn("최근 문서 목록을 지우지 못했습니다. " + ex.Message);
+                    }
+                };
+                recent.Items.Add(clear);
+            }
+            else
                 recent.Items.Add(new MenuFlyoutItem { Text = "최근에 연 문서가 없습니다.", IsEnabled = false });
         };
         RecentButton.Flyout = recent;
 
-        foreach (var file in history.Read().Take(3))
-        {
-            if (WelcomeRecent.Children.Count == 0)
-                WelcomeRecent.Children.Add(new TextBlock { Text = "최근 문서", Opacity = .75, Margin = new Thickness(0,0,0,4) });
-            var button = new Button
-            {
-                Content = new TextBlock { Text = Path.GetFileName(file.Path), TextTrimming = TextTrimming.CharacterEllipsis },
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left
-            };
-            ToolTipService.SetToolTip(button, file.Path);
-            button.Click += async (_, _) => await OpenAsync(file.Path);
-            WelcomeRecent.Children.Add(button);
-        }
+        RefreshRecent();
 
         var editors = new MenuFlyout { Placement = FlyoutPlacementMode.Bottom };
         foreach (var code in new[] { true, false })
@@ -70,6 +76,26 @@ public sealed partial class MainWindow
         EditButton.Flyout = editors;
     }
 
+    private void RefreshRecent()
+    {
+        WelcomeRecent.Children.Clear();
+        if (current is not null) return;
+        foreach (var file in history.Read().Take(3))
+        {
+            if (WelcomeRecent.Children.Count == 0)
+                WelcomeRecent.Children.Add(new TextBlock { Text = "최근 문서", Opacity = .75, Margin = new Thickness(0,0,0,4) });
+            var button = new Button
+            {
+                Content = new TextBlock { Text = Path.GetFileName(file.Path), TextTrimming = TextTrimming.CharacterEllipsis },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left
+            };
+            ToolTipService.SetToolTip(button, file.Path);
+            button.Click += async (_, _) => await Owner.OpenFileAsync(file.Path);
+            WelcomeRecent.Children.Add(button);
+        }
+    }
+
     private void DragFile(object sender, DragEventArgs e)
     {
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
@@ -91,7 +117,7 @@ public sealed partial class MainWindow
             Warn("Markdown 파일 한 개를 놓아 주세요.");
             return false;
         }
-        if (!opening) await OpenAsync(path);
+        if (!opening) await Owner.OpenFileAsync(path);
         return true;
     }
 
