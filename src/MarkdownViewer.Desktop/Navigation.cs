@@ -1,7 +1,6 @@
 using MarkdownViewer.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 
 namespace MarkdownViewer.Desktop;
 
@@ -63,17 +62,15 @@ public sealed partial class DocumentView
         if (back.LastOrDefault() == visit) return;
         if (back.Count == 100) back.RemoveAt(0);
         back.Add(visit);
-        Owner.UpdateTitle();
     }
 
-    internal async Task GoBackAsync()
+    private async Task GoBackAsync()
     {
         if (opening || current is null || back.Count == 0) return;
         var visit = back[^1];
         if (StringComparer.OrdinalIgnoreCase.Equals(current.FullPath, visit.Path))
         {
             back.RemoveAt(back.Count-1);
-            Owner.UpdateTitle();
             if (FindBar.Visibility == Visibility.Visible) HideSearch();
             Send(new { kind = "restore", id = current.Id, mark = visit.Mark });
             Remember(visit.Mark);
@@ -242,14 +239,4 @@ public sealed partial class DocumentView
     private Task RefreshAsync() => current is null || opening
         ? Task.CompletedTask : OpenAsync(current.FullPath, Navigation.Refresh, root);
     private async void RefreshClicked(object sender, RoutedEventArgs e) => await RefreshAsync();
-    private async void BackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
-    {
-        e.Handled = true;
-        await GoBackAsync();
-    }
-    private async void RefreshKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
-    {
-        e.Handled = true;
-        await RefreshAsync();
-    }
 }

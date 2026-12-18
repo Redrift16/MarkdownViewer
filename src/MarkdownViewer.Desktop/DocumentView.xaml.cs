@@ -20,7 +20,6 @@ public sealed partial class DocumentView : UserControl
 
     internal MainWindow Owner { get; set; }
     internal TabViewItem Tab { get; } = new() { Header = "시작" };
-    internal bool CanGoBack => back.Count > 0;
     internal bool IsFocusedMode => focused;
     internal bool IsEmpty => current is null && !opening;
     internal string? Filename => current?.Filename;
@@ -38,7 +37,61 @@ public sealed partial class DocumentView : UserControl
         searchTimer.Tick += (_, _) => Search(0);
     }
 
+    private void ToolsOpening(object sender, object args) => PinButton.IsChecked = Owner.AlwaysOnTop;
+
+    private void PinClicked(object sender, RoutedEventArgs args)
+    {
+        Owner.AlwaysOnTop = PinButton.IsChecked == true;
+        Tools.IsOpen = false;
+    }
+
+    internal void ShowFocusMenu(FrameworkElement anchor)
+    {
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        Action? chosen = null;
+        void Command(string label, Symbol icon, Action action)
+        {
+            var item = new MenuFlyoutItem { Text = label, Icon = new SymbolIcon(icon) };
+            item.Click += (_, _) => chosen = action;
+            menu.Items.Add(item);
+        }
+        void Toggle(AppBarToggleButton button, bool value, Action<bool> action)
+        {
+            var item = new ToggleMenuFlyoutItem { Text = button.Label, IsChecked = value, IsEnabled = button.IsEnabled };
+            item.Click += (_, _) => chosen = () => action(item.IsChecked);
+            menu.Items.Add(item);
+        }
+
+        Toggle(TocButton, TocButton.IsChecked == true, _ => ToggleContents());
+        Command(FindButton.Label, Symbol.Find, ToggleSearch);
+        Command("읽기 스타일", Symbol.Font, () => StyleButton.Flyout.ShowAt(anchor));
+        Command(SettingsButton.Label, Symbol.Setting, () => ShowSettings(anchor));
+        Toggle(PinButton, Owner.AlwaysOnTop, value => Owner.AlwaysOnTop = value);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Command("파일 열기", Symbol.OpenFile, PickDocument);
+        Command(RecentButton.Label, Symbol.Clock, () => RecentButton.Flyout.ShowAt(anchor));
+        Command(EditButton.Label, Symbol.Edit, () => EditButton.Flyout.ShowAt(anchor));
+        Command(RefreshButton.Label, Symbol.Refresh, () => _ = RefreshAsync());
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Toggle(TabsButton, preferences.UseTabs, SetTabs);
+        if (preferences.UseTabs)
+        {
+            Command("열린 탭 목록", Symbol.List, () => Owner.ShowTabList(anchor));
+            Command(MoveButton.Label, Symbol.Switch, () => ShowMoveMenu(anchor));
+            Command("현재 탭 닫기", Symbol.Cancel, () => Owner.CloseTab(this));
+        }
+        // Finish closing the first popup before handing focus to a picker, flyout or another tab.
+        menu.Closed += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!closing && focused && Owner.Selected == this) chosen?.Invoke();
+        });
+        menu.ShowAt(anchor);
+    }
+
     private void MoveClicked(object sender, RoutedEventArgs args)
+        => ShowMoveMenu(Tools);
+
+    private void ShowMoveMenu(FrameworkElement anchor)
     {
         Tools.IsOpen = false;
         DispatcherQueue.TryEnqueue(() =>
@@ -70,7 +123,7 @@ public sealed partial class DocumentView : UserControl
             {
                 if (!closing && Owner.Selected == this && preferences.UseTabs) moveTab?.Invoke();
             });
-            menu.ShowAt(Tools);
+            menu.ShowAt(anchor);
         });
     }
 
@@ -82,7 +135,6 @@ public sealed partial class DocumentView : UserControl
         if (path is not null)
         {
             Welcome.Visibility = Visibility.Collapsed;
-            Tab.Header = Path.GetFileName(path);
             _ = OpenAsync(path);
         }
         // During a tear-out the new HWND may not have a XamlRoot yet. Creating the
@@ -124,7 +176,17 @@ public sealed partial class DocumentView : UserControl
         Tab.Tag = null;
     }
 
-    internal void DismissMenus()
+    internal void SetActive(bool active)
+    {
+        if (IsHitTestVisible == active) return;
+        if (!active) DismissMenus();
+        // Collapsing a parent hides the WebView2 controller until it can present a new frame.
+        // Keep its viewport intact, but exclude inactive documents from pointer and keyboard input.
+        Opacity = active ? 1 : 0;
+        IsHitTestVisible = IsEnabled = active;
+    }
+
+    private void DismissMenus()
     {
         settings.Hide();
         Tools.IsOpen = false;
@@ -165,18 +227,30 @@ public sealed partial class DocumentView : UserControl
     }
 
     private void OpenClicked(object sender, RoutedEventArgs e) => PickDocument();
-    private void OpenKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; PickDocument(); }
-    private void TocClicked(object sender, RoutedEventArgs e) => Send(new { kind = "toc", id = current?.Id });
+    private void TocClicked(object sender, RoutedEventArgs e) => ToggleContents();
+    private void ToggleContents() => Send(new { kind = "toc", id = current?.Id });
     private void FindClicked(object sender, RoutedEventArgs e)
+        => ToggleSearch();
+
+    private void ToggleSearch()
     {
         if (FindBar.Visibility == Visibility.Visible) HideSearch();
         else ShowSearch();
     }
-    private void FindKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; ShowSearch(); }
-    private void FocusKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; ToggleFocus(); }
-    private void EscapeKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
+
+    internal async void HandleKey(VirtualKey key, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (FindBar.Visibility == Visibility.Visible || focused) { e.Handled = true; Escape(); }
+        args.Handled = true;
+        switch (key)
+        {
+            case VirtualKey.O: PickDocument(); break;
+            case VirtualKey.F: ShowSearch(); break;
+            case VirtualKey.F11: ToggleFocus(); break;
+            case VirtualKey.Left: await GoBackAsync(); break;
+            case VirtualKey.F5: await RefreshAsync(); break;
+            case VirtualKey.Escape when FindBar.Visibility == Visibility.Visible || focused: Escape(); break;
+            default: args.Handled = false; break;
+        }
     }
 
     private void ShowSearch()
@@ -232,13 +306,12 @@ public sealed partial class DocumentView : UserControl
     }
 
     private void FocusClicked(object sender, RoutedEventArgs args) => ToggleFocus();
-    private void ToggleFocus()
+    internal void ToggleFocus()
     {
         if (current is null) return;
         focused = !focused;
         Owner.UpdateTitle();
         Tools.Visibility = focused ? Visibility.Collapsed : Visibility.Visible;
-        Restore.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
         if (FindBar.Visibility == Visibility.Visible) HideSearch();
         UpdateReader();
         Browser.Focus(FocusState.Programmatic);

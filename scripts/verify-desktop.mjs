@@ -75,8 +75,9 @@ try {
       assert.equal((await last('tocVisibility')).visible,width>=1120)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),style+' '+width)
       if(width<1120) await send({kind:'toc',id:'one'})
-      for (const tocOnRight of [false,true]) {
-        await send({kind:'state',id:'one',state:{...state,style,profile,theme,showToc:true,tocOnRight}})
+      for (const focus of [false,true]) for (const tocOnRight of [false,true]) {
+        await send({kind:'state',id:'one',state:{...state,style,profile,theme,focus,showToc:true,tocOnRight}})
+        assert.equal((await last('tocVisibility')).visible,true)
         const outline=await page.locator('#toc').boundingBox()
         const body=await page.locator('#reader').boundingBox()
         if(width<660) assert.equal(outline.x>0,tocOnRight)
@@ -84,7 +85,13 @@ try {
           JSON.stringify({style,width,tocOnRight,outline,body}))
         assert.ok(outline.x>=0 && outline.x+outline.width<=width)
       }
-      if(width<1120) await page.click('#tocClose')
+      if(width<1120) {
+        await page.click('#contents > :first-child')
+        assert.equal((await last('tocVisibility')).visible,false)
+        await send({kind:'toc',id:'one'})
+        await page.click('#tocClose')
+        assert.equal(await page.isVisible('#toc'),false)
+      }
     }
   }
   await send({kind:'toc',id:'one'})
@@ -181,7 +188,16 @@ try {
   }
   await page.setViewportSize({width:1320,height:820})
   await layout('B',800,false,true,true)
+  assert.equal((await last('tocVisibility')).visible,true)
+  assert.equal(await page.isVisible('#progress'),false)
+  const toggles = () => page.evaluate(()=>window.messages.filter(m=>m.kind==='toggle' && m.option==='toc').length)
+  const beforeClose = await toggles()
+  await page.click('#tocClose')
+  assert.equal(await toggles(),beforeClose+1)
+  await layout('B',800,false,false,true)
   assert.equal((await last('tocVisibility')).visible,false)
+  await send({kind:'toc',id:'layout'})
+  assert.equal(await toggles(),beforeClose+2)
   await layout('B',800,false,true)
   assert.equal((await last('tocVisibility')).visible,true)
   const lines = Array.from({length:90},(_,i)=>'row '+i)
@@ -251,7 +267,10 @@ try {
   assert.ok(Math.abs(await target.evaluate(node=>node.getBoundingClientRect().top)+4)<2,'code line after insertion')
   await open('empty','')
   assert.match(await page.locator('#reader').evaluate(el=>getComputedStyle(el,'::before').content),/빈 문서/)
-  await send({kind:'state',id:'empty',state})
+  await send({kind:'state',id:'empty',state:{...state,focus:true,showToc:true}})
+  await send({kind:'toc',id:'empty'})
+  assert.equal(await page.isVisible('#toc'),false)
+  assert.equal((await last('tocVisibility')).visible,false)
   assert.deepEqual(errors,[])
-  console.log('Desktop renderer passed: 18 layouts, left/right outline, themes, fonts, images, diagrams, search, keys, links, history, reload, code/table position, stale messages, empty and unsafe inputs')
+  console.log('Desktop renderer passed: 18 layouts, normal/focus left/right outline, themes, fonts, images, diagrams, search, keys, links, history, reload, code/table position, stale messages, empty and unsafe inputs')
 } finally { await browser.close() }

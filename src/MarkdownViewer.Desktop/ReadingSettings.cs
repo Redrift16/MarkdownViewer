@@ -85,7 +85,9 @@ public sealed partial class DocumentView
 
     private readonly Flyout settings = new() { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
 
-    private void SettingsClicked(object sender, RoutedEventArgs e)
+    private void SettingsClicked(object sender, RoutedEventArgs e) => ShowSettings(Tools);
+
+    private void ShowSettings(FrameworkElement anchor)
     {
         // The button may itself live inside the overflow popup. Anchor to the stable toolbar.
         Tools.IsOpen = false;
@@ -93,14 +95,16 @@ public sealed partial class DocumentView
         {
             if (closing || !IsLoaded || Owner.Selected != this) return;
             settings.Content = CreateOptions();
-            settings.ShowAt(Tools);
+            settings.ShowAt(anchor);
         });
     }
 
-    private void TabsClicked(object sender, RoutedEventArgs e)
+    private void TabsClicked(object sender, RoutedEventArgs e) => SetTabs(TabsButton.IsChecked == true);
+
+    private void SetTabs(bool enabled)
     {
         Tools.IsOpen = false;
-        preferences.UseTabs = TabsButton.IsChecked == true;
+        preferences.UseTabs = enabled;
         Changed();
         Owner.Activate();
     }
@@ -108,6 +112,7 @@ public sealed partial class DocumentView
     private StackPanel CreateOptions()
     {
         var panel = new StackPanel { Width = Math.Clamp(Shell.ActualWidth - 76, 168, 300), Spacing = 12 };
+        void Divider() => panel.Children.Add(new Border { Style = (Style)Shell.Resources["SettingsDivider"] });
         void TitleText(string value) => panel.Children.Add(new TextBlock { Text = value, FontSize = 16,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         void Choice(string label, string[] choices, int selected, Action<int> assign)
@@ -152,6 +157,7 @@ public sealed partial class DocumentView
             (int)preferences.Theme, i => preferences.Theme = (ColorMode)i);
         Choice("목차 위치 · 모든 스타일", ["왼쪽", "오른쪽"], preferences.TocOnRight ? 1 : 0,
             i => preferences.TocOnRight = i == 1);
+        Divider();
         TitleText(Names[(int)preferences.Style] + " 설정");
         var p = preferences.Current;
         var widthSlider = Range("페이지 너비", p.Width, Typography.MinimumWidth, Typography.MaximumWidth, 10,
@@ -162,18 +168,21 @@ public sealed partial class DocumentView
             widthSlider.IsEnabled = !full;
             preferences.Current = preferences.Current with { FullWidth = full };
         });
+        Divider();
         string[] fonts = ["sans","serif","system"];
-        string[] monos = ["JetBrains","Consolas","Cascadia Mono"];
         Choice("본문 글꼴", ["Pretendard","나눔명조","맑은 고딕"], Array.IndexOf(fonts,p.Font),
             i => preferences.Current = preferences.Current with { Font = fonts[i] });
-        Choice("코드 글꼴", ["JetBrains Mono","Consolas","Cascadia Mono"], Array.IndexOf(monos,p.Mono),
-            i => preferences.Current = preferences.Current with { Mono = monos[i] });
         Range("본문 크기", p.Size,14,26,1, n => preferences.Current = preferences.Current with { Size = (int)n });
-        Range("코드 크기", p.Code,12,23,1, n => preferences.Current = preferences.Current with { Code = (int)n });
         Range("줄 높이", p.Leading,1.4,2.4,.05, n => preferences.Current = preferences.Current with { Leading = n });
         Range("문단 간격", p.Gap,6,36,1, n => preferences.Current = preferences.Current with { Gap = (int)n });
+        Divider();
+        string[] monos = ["JetBrains","Consolas","Cascadia Mono"];
+        Choice("코드 글꼴", ["JetBrains Mono","Consolas","Cascadia Mono"], Array.IndexOf(monos,p.Mono),
+            i => preferences.Current = preferences.Current with { Mono = monos[i] });
+        Range("코드 크기", p.Code,12,23,1, n => preferences.Current = preferences.Current with { Code = (int)n });
         Option("코드 줄바꿈", p.Wrap, v => preferences.Current = preferences.Current with { Wrap = v });
         Option("코드 줄 번호", p.Numbers, v => preferences.Current = preferences.Current with { Numbers = v });
+        Divider();
         var reset = new Button { Content = "이 스타일의 기본값 복원", HorizontalAlignment = HorizontalAlignment.Stretch };
         reset.Click += (_, _) => { preferences.ResetCurrent(); Changed(); settings.Hide(); };
         panel.Children.Add(reset);

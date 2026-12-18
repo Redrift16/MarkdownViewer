@@ -97,11 +97,11 @@ function apply() {
     root.classList.toggle(key,p[key])
     for (const btn of document.querySelectorAll(`[data-action="${key}"]`)) btn.setAttribute('aria-pressed', String(p[key]))
   }
-  const docked = wide.matches && state.showToc && !state.focus && headings.length > 0
+  const docked = wide.matches && state.showToc && headings.length > 0
   root.classList.toggle('focus',state.focus)
   root.classList.toggle('docked',docked)
-  root.classList.toggle('outline-open',floating && !state.focus)
-  toc.hidden = state.focus || !(docked || floating)
+  root.classList.toggle('outline-open',floating)
+  toc.hidden = !(docked || floating)
   send('tocVisibility',{visible:!toc.hidden})
   $('#jump').hidden = !headings.length
   current = -1
@@ -111,6 +111,7 @@ function change(update:()=>void) {
   track()
 }
 function toggleContents() {
+  if (!headings.length) return
   if (wide.matches) send('toggle',{option:'toc'})
   else change(()=>{ floating = !floating; apply() })
 }
@@ -336,7 +337,6 @@ chrome.webview.addEventListener('message',({data:cmd})=>{
       break
     case 'state':
       change(()=>{
-        if (cmd.state.focus) floating=false
         state=cmd.state
         apply()
       })

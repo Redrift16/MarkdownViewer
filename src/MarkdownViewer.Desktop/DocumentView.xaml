@@ -5,6 +5,11 @@
           AllowDrop="True" KeyboardAcceleratorPlacementMode="Hidden"
           Background="Transparent">
         <Grid.Resources>
+            <Style x:Key="SettingsDivider" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                <Setter Property="Height" Value="1"/>
+                <Setter Property="Margin" Value="0,4"/>
+            </Style>
             <Style x:Key="SettingsPresenter" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
                 <Setter Property="Padding" Value="18,16,32,18"/>
                 <Setter Property="MaxHeight" Value="640"/>
@@ -12,16 +17,7 @@
                 <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
             </Style>
         </Grid.Resources>
-        <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="O" Modifiers="Control" Invoked="OpenKey"/>
-            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FindKey"/>
-            <KeyboardAccelerator Key="F11" Invoked="FocusKey"/>
-            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="BackKey"/>
-            <KeyboardAccelerator Key="F5" Invoked="RefreshKey"/>
-            <KeyboardAccelerator Key="Escape" Invoked="EscapeKey"/>
-        </Grid.KeyboardAccelerators>
-
-        <CommandBar Grid.Row="0" x:Name="Tools" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="True"
+        <CommandBar Grid.Row="0" x:Name="Tools" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="True" Opening="ToolsOpening"
                     Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="10,5">
             <CommandBar.Content>
                 <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
@@ -49,6 +45,7 @@
                 <AppBarButton.Icon><FontIcon Glyph="&#xE740;"/></AppBarButton.Icon>
             </AppBarButton>
             <CommandBar.SecondaryCommands>
+                <AppBarToggleButton x:Name="PinButton" Label="항상 위" Icon="Pin" Click="PinClicked"/>
                 <AppBarToggleButton x:Name="TabsButton" Label="탭 보기" Click="TabsClicked" Icon="TwoPage"/>
                 <AppBarButton x:Name="MoveButton" Label="현재 탭 이동" Icon="Switch" Click="MoveClicked"/>
                 <AppBarButton x:Name="RefreshButton" Label="새로 고침 (F5)" Icon="Refresh"
@@ -84,10 +81,6 @@
                 </StackPanel>
                 </ScrollViewer>
             </Grid>
-            <Button x:Name="Restore" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
-                    Margin="16" Click="FocusClicked" AutomationProperties.Name="집중 모드 종료" ToolTipService.ToolTip="집중 모드 종료 (Esc)">
-                <FontIcon Glyph="&#xE73F;" FontSize="15"/>
-            </Button>
         </Grid>
     </Grid>
 </UserControl>
