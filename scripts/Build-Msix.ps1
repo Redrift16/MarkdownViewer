@@ -78,6 +78,7 @@ function New-SignedPackage([string]$stage, [string]$msix) {
     Copy-Item -LiteralPath "$bin\MarkdownViewer.pri" -Destination "$stage\resources.pri"
     foreach ($asset in 'MarkdownViewer.exe','App.xbf','MainWindow.xbf','DocumentView.xbf','resources.pri','coreclr.dll',
         'Microsoft.ui.xaml.dll','Reader\index.html','Assets\MarkdownViewer.ico','Assets\Square44x44Logo.png',
+        'Assets\MarkdownDocument.ico','Assets\MarkdownDocument.png',
         'Assets\Square44x44Logo.targetsize-24_altform-unplated.png',
         'Assets\Square44x44Logo.targetsize-24_altform-lightunplated.png') {
         if (!(Test-Path -LiteralPath "$stage\$asset" -PathType Leaf)) { throw "패키지 파일 누락 $asset" }

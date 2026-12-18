@@ -2,6 +2,14 @@
 
 [프로젝트 개요](../README.md) · [화면 비교](01-design.md)
 
+## 1.0.3.0의 앱과 문서 아이콘
+
+16번 종이 공예 시안을 적용했습니다. 창과 작업 표시줄에는 [겹친 초록색 종이](../design/icons/layers/16-app.svg)를, 탐색기의 `.md` 연결에는 [Markdown 기호를 붙인 문서](../design/icons/layers/16-file.svg)를 사용합니다. [매니페스트](../packaging/AppxManifest.xml)에서 문서 전용 `MarkdownDocument.ico`와 이전 Windows용 `MarkdownDocument.png`를 지정합니다.
+
+SVG를 수정했다면 프로젝트 루트에서 `node scripts/build-icons.mjs`를 실행해 [앱 리소스](../src/MarkdownViewer.Desktop/Assets/)를 갱신합니다. 프로젝트의 Playwright와 로컬 Chrome을 사용하며 Edge는 `--edge`로 선택합니다. 두 ICO는 각각 16px부터 256px까지 10개 크기를 포함합니다. 일반 빌드에서는 저장소의 ICO와 PNG를 그대로 사용합니다.
+
+디버그 빌드와 .NET 테스트 11개가 통과했습니다. 별도 테스트 프로필에서 창 응답과 디버그 EXE에 포함된 앱 아이콘을 확인했습니다. 업데이트 후 Windows 탐색기의 실제 표시는 확인하지 않았습니다.
+
 ## 1.0.2.0의 문서 탭과 읽기 설정
 
 [개발 단계의 작업 목표와 제외 범위](intent/document-tabs.md)에 따라 x64 디버그 EXE로 동작을 검증했습니다. 이후 설치 파일 제작 요청에 따라 같은 소스의 Release 빌드를 [로컬 MSIX](#로컬-msix-설치본)로 패키징합니다.
