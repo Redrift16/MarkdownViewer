@@ -71,13 +71,8 @@
             <Grid x:Name="Welcome" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
                 <ScrollViewer VerticalAlignment="Center">
                 <StackPanel HorizontalAlignment="Center" Spacing="14" Margin="20">
-                    <Viewbox Width="76" Height="76" Margin="0,0,0,8">
-                        <Canvas Width="80" Height="80">
-                            <Path Data="M4,15 Q20,12 37,22 L37,70 Q21,60 4,62 Z" Fill="#128C7A"/>
-                            <Path Data="M43,22 Q60,12 76,15 L76,62 Q60,60 43,70 Z" Fill="#0A776A"/>
-                            <Path Data="M54,10 L66,10 66,40 60,36 54,42 Z" Fill="#83DFBD"/>
-                        </Canvas>
-                    </Viewbox>
+                    <Image Source="ms-appx:///Assets/Square150x150Logo.png"
+                           Width="76" Height="76" Margin="0,0,0,8" HorizontalAlignment="Center"/>
                     <TextBlock Text="MarkdownViewer" Style="{ThemeResource TitleTextBlockStyle}" HorizontalAlignment="Center"/>
                     <TextBlock Text="Markdown 파일을 이 창에 놓거나 선택하세요." HorizontalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>

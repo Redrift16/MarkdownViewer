@@ -2,6 +2,12 @@
 
 [프로젝트 개요](../README.md) · [화면 비교](01-design.md)
 
+## 1.0.4.0의 시작 화면 아이콘
+
+1.0.3.0의 [시작 화면](../src/MarkdownViewer.Desktop/DocumentView.xaml)에는 이전 책 그림이 XAML 도형으로 남아 있었습니다. 해당 도형을 제거하고 앱 로고인 `Assets/Square150x150Logo.png`를 기존 76×76 영역에 표시합니다. 설치본 제작 시 이 파일의 누락도 검사합니다.
+
+Release 빌드와 .NET 테스트 11개가 통과했습니다. 컴파일된 `DocumentView.xbf`에서 앱 로고 경로를 확인하고 이전 책과 책갈피 도형이 사라진 것을 확인했습니다. 앱 실행과 화면 조작은 생략해 실제 표시 상태는 확인하지 않았습니다.
+
 ## 1.0.3.0의 앱과 문서 아이콘
 
 16번 종이 공예 시안을 적용했습니다. 창과 작업 표시줄에는 [겹친 초록색 종이](../design/icons/layers/16-app.svg)를, 탐색기의 `.md` 연결에는 [Markdown 기호를 붙인 문서](../design/icons/layers/16-file.svg)를 사용합니다. [매니페스트](../packaging/AppxManifest.xml)에서 문서 전용 `MarkdownDocument.ico`와 이전 Windows용 `MarkdownDocument.png`를 지정합니다.
