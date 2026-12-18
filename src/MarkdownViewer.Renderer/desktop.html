@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko" data-style="A" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{hash}}'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarkdownViewer</title>
+<style>{{css}}</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="layout">
+  <aside id="toc" aria-label="문서 목차" hidden>
+    <div class="panel-head"><strong><i data-icon="list"></i>목차</strong><button aria-label="목차 닫기" id="tocClose"><i data-icon="x"></i></button></div>
+    <nav id="contents" aria-label="제목으로 이동"></nav>
+  </aside>
+  <main id="page">
+    <div class="filebar"><i data-icon="file"></i><span class="filename"></span><span class="trail"><i data-icon="right"></i><span id="section"></span></span></div>
+    <article id="reader" aria-label="문서 본문"></article>
+  </main>
+</div>
+<div id="jump" hidden>
+  <button id="up" title="이전 제목 (Alt+↑)" aria-label="이전 제목"><i data-icon="up"></i></button>
+  <button id="down" title="다음 제목 (Alt+↓)" aria-label="다음 제목"><i data-icon="down"></i></button>
+</div>
+<dialog id="detail" aria-labelledby="detailTitle">
+  <div class="panel-head"><strong id="detailTitle"></strong>
+    <div class="magnify">
+      <button data-step="-1" aria-label="축소"><i data-icon="minus"></i></button>
+      <button data-step="0" title="배율 초기화">100%</button>
+      <button data-step="1" aria-label="확대"><i data-icon="plus"></i></button>
+    </div>
+    <button id="closeDetail"><i data-icon="exit"></i>본문으로</button>
+  </div>
+  <div id="sheet"><div id="enlarged"></div></div>
+</dialog>
+<div role="status" id="notice" hidden></div>
+<template id="font-licenses">{{licenses}}</template>
+<script>{{js}}</script>
+</body>
+</html>

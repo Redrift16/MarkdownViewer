@@ -1,0 +1,8 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="src/MarkdownViewer.Desktop/MarkdownViewer.Desktop.csproj" />
+  <Project Path="src/MarkdownViewer.Core/MarkdownViewer.Core.csproj" />
+  <Project Path="tests/MarkdownViewer.Core.Tests/MarkdownViewer.Core.Tests.csproj" />
+</Solution>

@@ -1,0 +1,42 @@
+@import '../../design/compare.css';
+
+:root{--bar:0px}
+html[data-style] #progress{position:fixed;top:0;z-index:10}
+#reader:empty::before{content:'빈 문서입니다.';display:block;text-align:center;color:var(--dim);margin-top:20vh}
+#reader input[type=checkbox]{appearance:auto;vertical-align:middle;width:1em;height:1em;margin:0;accent-color:var(--accent);background:none}
+#reader input[type=checkbox]::after{display:none}
+#reader .image.failed{background:var(--soft);padding:14px 18px;border-radius:8px;color:var(--dim);font-size:.9em}
+.image.failed button{color:var(--accent);text-decoration:underline}
+#reader a[role=button]{cursor:pointer}
+#reader :is(h1,h2,h3,h4,h5,h6){scroll-margin-top:28px}
+#reader img{max-height:none}
+#reader .image img{max-width:100%;height:auto}
+#contents:empty::before{display:block;content:'문서에 제목이 없습니다.';color:var(--dim);padding:20px}
+#toc{top:10px}
+#jump{right:14px}
+#toc[hidden],#jump[hidden]{display:none}
+.focus #progress{display:none}
+/* The page, its file header and all blocks share one width in every reading style. */
+html[data-style] #layout{max-width:none}
+html[data-style] #layout #page{padding-inline:clamp(14px,4vw,64px)}
+html[data-style] #page :is(#reader,.filebar){width:min(100%,var(--width));margin-inline:auto}
+html[data-style] #page #reader>:not(hr){width:100%}
+html[data-style] #page .filebar .filename{flex:0 1 auto;max-width:65%}
+@media(min-width:801px){
+  html[data-style]:not(.focus,.outline-open) #layout #page{padding-inline:64px}
+  html[data-style=B].docked #layout #page{padding-right:32px}
+}
+::highlight(matches){color:#2e2715;background:#ffe199}
+::highlight(selected-match){color:#fff;background:#a0470e}
+#reader .codebox figcaption b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36%}
+#reader .codebox{min-width:0}
+@media(max-width:620px){
+  html.outline-open #toc{position:fixed;inset:0;max-height:none;width:100%;border-radius:0}
+}
+@media(max-width:800px){
+  #jump{display:none}
+}
+@media(forced-colors:active){
+  #contents button[aria-current]{outline:1px solid Highlight}
+  ::highlight(selected-match){color:HighlightText;background:Highlight}
+}

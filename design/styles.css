@@ -1,0 +1,126 @@
+/* A · 대화창 */
+[data-style=A] #reader h1 .prefix{color:var(--accent)}
+[data-style=A] #reader th{background:color-mix(in srgb,var(--accent) 5%,var(--bg))}
+[data-style=A] #reader table:not(:has(th:nth-child(3))) td:first-child{width:24%}
+[data-style=A] #reader li::marker{color:var(--accent)}
+
+/* B · 개발 블로그 */
+[data-style=B][data-theme=light]{--accent:#315ad7;--active:#315ad7}
+[data-style=B] #progress{display:block}
+[data-style=B] #layout{max-width:1300px}
+[data-style=B] #reader h1:first-child{font-size:2.37em;line-height:1.26;margin-bottom:1em;letter-spacing:-.045em;font-weight:790}
+[data-style=B] #reader h1:not(:first-child){font-size:1.88em;letter-spacing:-.035em}
+[data-style=B] #reader h2{border-left:4px solid var(--accent);padding-left:.6em}
+[data-style=B] #reader hr{margin-block:3em;border-width:2px}
+[data-style=B] #reader table{border-block:2px solid var(--title)}
+[data-style=B] #reader .pan{border:none;border-radius:0}
+[data-style=B] #reader :is(td,th){padding:.68em .7em;border-left:0}
+[data-style=B] #reader th{background:var(--bg)}
+[data-style=B].docked #layout #toc{
+  order:1;margin:58px 28px 0 0;top:calc(var(--bar) + 40px);max-height:calc(100dvh - var(--bar) - 72px);
+  border-left:1px solid var(--border)
+}
+[data-style=B].docked #toc .panel-head{padding:0 6px 10px 20px}
+[data-style=B].docked #toc #contents{padding:0 8px 8px 0}
+[data-style=B].docked #contents button{font-size:13.5px;border-radius:0;padding-block:6px;border-left:2px solid transparent}
+[data-style=B].docked #contents button[aria-current]{border-color:var(--accent)}
+[data-style=B].docked #contents .level1{padding-left:18px}
+[data-style=B].docked #contents .level2{padding-left:32px}
+
+/* C · 전자책 */
+[data-style=C]{--frame:3px}
+[data-style=C] #reader{letter-spacing:-.02em}
+[data-style=C] #reader h1{text-align:center;font-size:1.47em;text-wrap:balance;line-height:1.6;margin-block:2.4em 1.65em}
+[data-style=C] #reader h1:first-child{font-size:1.75em;margin-block:.6em 1.32em}
+[data-style=C] #reader h1 .prefix{display:block;color:var(--accent);font:500 .72em Georgia,serif;letter-spacing:.08em;margin-bottom:16px}
+[data-style=C] #reader h2{font-size:1.22em;margin-top:2.8em}
+[data-style=C] #reader p+p{text-indent:1em}
+[data-style=C] #reader hr{width:4em;margin:4em auto 2em;border-top-color:var(--accent);opacity:.5}
+[data-style=C] #reader .pan{border:none;border-block:1px solid var(--dim);border-radius:0}
+[data-style=C] #reader :is(td,th){border-left:0;padding:.65em .6em;font-size:.93em}
+[data-style=C] #reader :not(pre)>code{background:none;padding:0;color:var(--ink)}
+[data-style=C] #jump{display:none}
+[data-style=C] #tools{background:var(--bg);border-color:var(--rule)}
+
+/* D · GitHub 문서 */
+[data-style=D]{--frame:6px;--rail:260px}
+[data-style=D][data-theme=light]{--bg:#fff;--accent:#0969da;--active:#245b99;--border:#d1d9e0;--rule:#d1d9e0;--ink:#212830;--soft:#f6f8fa}
+[data-style=D] #layout{max-width:1560px}
+[data-style=D] #layout #page{padding:26px clamp(26px,4vw,64px) 90px}
+[data-style=D] #page .filebar{
+  display:flex;border:1px solid var(--border);background:var(--soft);font-weight:620;
+  border-radius:7px 7px 0 0;padding:14px 21px;color:var(--title)
+}
+[data-style=D] .trail{font-weight:440;color:var(--dim)}
+[data-style=D] #reader{padding:32px;border:1px solid var(--border);border-top:0;border-radius:0 0 7px 7px}
+[data-style=D] #reader :is(h1,h2){border-bottom:1px solid var(--rule);padding-bottom:.32em;letter-spacing:-.02em}
+[data-style=D] #reader h1:first-child{font-size:2em;margin-bottom:16px}
+[data-style=D] #reader h2{font-size:1.5em}
+[data-style=D] #reader hr{border-width:4px;margin-block:24px}
+[data-style=D] #reader .pan{border-radius:0;border-color:transparent}
+[data-style=D] #reader table{width:auto;border-collapse:collapse}
+[data-style=D] #reader :is(th,td){border:1px solid var(--border);padding:6px 13px}
+[data-style=D] #reader th{text-align:center;background:var(--bg)}
+[data-style=D] #reader tbody tr:nth-child(even){background:var(--soft)}
+[data-style=D] :not(pre)>code{background:var(--soft);color:inherit;font-weight:400}
+[data-style=D] #reader li{margin:.2em 0}
+[data-style=D] #reader .codebox{border:none;--header:var(--paper)}
+[data-style=D] #reader pre{padding:6px 16px 16px;line-height:1.5}
+[data-style=D].docked #layout #toc{border-right:1px solid var(--border);height:calc(100dvh - var(--bar))}
+[data-style=D].docked #contents button{font-size:13.5px;font-weight:480;padding-block:5px}
+[data-style=D].docked #contents .level1{font-weight:600}
+[data-style=D].docked #contents button[aria-current]{border-left:3px solid var(--accent)}
+
+/* E · Notion 문서 */
+[data-style=E][data-theme=light]{--accent:#b6503f;--active:#414342;--ink:#37352f;--title:#37352f;--border:#e4e4e1;--soft:#f7f7f5}
+[data-style=E]{--frame:4px}
+[data-style=E] #layout #page{padding:24px 11% 112px}
+[data-style=E] #reader>*{margin-left:0}
+[data-style=E] #page .filebar{display:flex;margin-bottom:clamp(40px,6vw,100px)}
+[data-style=E] #reader h1:first-child{font-size:2.4em;font-weight:750;letter-spacing:-.042em;margin-bottom:1em}
+[data-style=E] #reader h1{font-size:1.8em}
+[data-style=E] #reader blockquote{background:none;border-left:3px solid var(--title);color:var(--ink)}
+[data-style=E] #reader .pan{border-radius:0}
+[data-style=E] #reader :is(th,td){padding:.5em .72em;background:transparent}
+[data-style=E] #reader th{color:var(--dim);font-weight:480}
+[data-style=E] #reader td:first-child{background:var(--soft)}
+[data-style=E] #reader :not(pre)>code{background:var(--soft)}
+[data-style=E] #reader .codebox{--header:var(--paper);border:none}
+[data-style=E] #margin{
+  display:flex;flex-direction:column;position:fixed;top:50%;transform:translateY(-50%);right:24px
+}
+#margin button{justify-content:flex-end;height:16px}
+#margin button::after{content:'';width:15px;height:3px;border-radius:3px;background:var(--border)}
+#margin .selected::after,#margin button:hover::after{width:25px;background:var(--title)}
+
+/* F · 개발자 학습 */
+[data-style=F][data-theme=light]{--accent:#5c4dbe;--active:#5844bf;--soft:#f5f5fb;--border:#dedfe9}
+[data-style=F]{--rail:244px;--frame:9px}
+[data-style=F] #layout{max-width:1540px}
+[data-style=F] #layout #page{padding-inline:clamp(34px,5.3vw,88px)}
+[data-style=F] #reader :is(.tablebox,.codebox,.chart){width:min(100%,max(var(--width),1080px));margin-block:1.8em}
+[data-style=F] #reader h1:first-child{font-size:2em;letter-spacing:-.033em}
+[data-style=F] #reader :is(h1,h2) .prefix{font-family:var(--mono);color:var(--accent);font-size:.87em}
+[data-style=F] #reader th{background:var(--wash);color:var(--accent);font-weight:660}
+[data-style=F] #reader td{font-variant-numeric:tabular-nums}
+[data-style=F] #reader td:first-child{font-weight:610}
+[data-style=F] #reader .chart img{width:100%}
+[data-style=F].docked #layout #toc{background:var(--soft);height:calc(100dvh - var(--bar))}
+[data-style=F].docked #contents button{font-size:13.5px;line-height:1.55}
+[data-style=F].docked #contents .level1{padding-block:9px;margin-top:3px}
+[data-style=F].docked #contents button:is(.parent,[aria-current]){background:var(--panel);color:var(--accent)}
+[data-style=F].docked #contents button:not(.level1){border-left:1px solid var(--border);border-radius:0;margin-left:12px;width:calc(100% - 12px);padding-left:12px}
+@media(max-width:900px){
+  [data-style=E] #layout #page{padding:24px 66px 80px 5%}
+  [data-style=E] #margin{right:5px}
+  [data-style=D] #reader{padding:24px}
+  [data-style=F] #reader>:not(.tablebox,.chart,.codebox){width:min(calc(100% - 32px),var(--width))}
+}
+@media(max-width:560px){
+  [data-style=D] #layout #page{padding:18px 10px 64px}
+  [data-style=D] #reader{padding:16px}
+  [data-style=E] #layout #page{padding:18px 22px 64px}
+  [data-style=E] #margin{display:none}
+  [data-style=F] #layout #page{padding-inline:12px}
+  [data-style] #reader h1:first-child{font-size:1.62em}
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="120" viewBox="0 0 720 120">
+  <rect width="720" height="120" rx="14" fill="#edf6f4"/>
+  <g fill="#076b60">
+    <rect x="28" y="28" width="180" height="64" rx="8"/>
+    <rect x="270" y="28" width="180" height="64" rx="8"/>
+    <rect x="512" y="28" width="180" height="64" rx="8"/>
+    <path d="M221 58h24v-7l12 9-12 9v-7h-24zM463 58h24v-7l12 9-12 9v-7h-24z"/>
+  </g>
+  <g font-size="20" font-family="Malgun Gothic,sans-serif" text-anchor="middle" fill="white">
+    <text x="118" y="67">Markdown</text>
+    <text x="360" y="67">렌더러</text>
+    <text x="602" y="67">읽기 화면</text>
+  </g>
+</svg>

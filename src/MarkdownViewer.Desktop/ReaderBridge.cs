@@ -1,0 +1,198 @@
+using System.Text.Json;
+using MarkdownViewer.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.Web.WebView2.Core;
+using Windows.System;
+
+namespace MarkdownViewer.Desktop;
+
+public sealed partial class MainWindow
+{
+    private const string Host = "reader.markdownviewer.invalid";
+    private const string ReaderUrl = "https://" + Host + "/index.html";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private async Task InitializeReaderAsync()
+    {
+        string assets = Path.Combine(AppContext.BaseDirectory, "Reader");
+        if (!File.Exists(Path.Combine(assets, "index.html"))) throw new FileNotFoundException("Reader/index.html");
+        Directory.CreateDirectory(DataFolder);
+        Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", Path.Combine(DataFolder, "WebView2"),
+            EnvironmentVariableTarget.Process);
+        await Browser.EnsureCoreWebView2Async();
+        if (closing) return;
+        var web = Browser.CoreWebView2;
+        web.Settings.AreDevToolsEnabled = false;
+        web.Settings.AreHostObjectsAllowed = false;
+        web.Settings.AreDefaultScriptDialogsEnabled = false;
+        web.Settings.IsStatusBarEnabled = false;
+        web.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        web.Settings.AreDefaultContextMenusEnabled = false;
+        web.SetVirtualHostNameToFolderMapping(Host, assets, CoreWebView2HostResourceAccessKind.Deny);
+        web.NavigationStarting += (_, args) =>
+        {
+            args.Cancel = args.Uri != ReaderUrl;
+            if (!args.Cancel) ready = false;
+        };
+        web.NavigationCompleted += (_, args) =>
+        {
+            if (!args.IsSuccess && !closing) Warn("읽기 화면 로드 실패 · " + args.WebErrorStatus);
+        };
+        web.NewWindowRequested += async (_, args) =>
+        {
+            args.Handled = true;
+            if (args.IsUserInitiated && Uri.TryCreate(args.Uri, UriKind.Absolute, out var url) &&
+                url.Scheme is "https" or "http" && url.Host != Host)
+            {
+                try { if (!await Launcher.LaunchUriAsync(url)) Warn("웹 링크를 열 수 없습니다."); }
+                catch (Exception) { Warn("웹 링크를 열 수 없습니다."); }
+            }
+        };
+        web.DownloadStarting += (_, args) => args.Cancel = true;
+        web.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
+        web.WebMessageReceived += Receive;
+        web.Navigate(ReaderUrl);
+    }
+
+    private object State() => new
+    {
+        style = preferences.Style.ToString(), profile = preferences.Current, focus = focused, preferences.ShowToc,
+        theme = preferences.Theme switch
+        {
+            ColorMode.Ivory => "ivory",
+            ColorMode.Dark => "dark",
+            ColorMode.System when Shell.ActualTheme == ElementTheme.Dark => "dark",
+            _ => "light"
+        }
+    };
+
+    private void Send(object data)
+    {
+        if (ready && !closing) Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data, Json));
+    }
+
+    private void Display(PageRequest page) => Send(new
+    {
+        kind = "open", id = page.Document.Id, document = new { page.Document.Filename, page.Document.Markdown },
+        state = State(), page.Mark, page.Fragment,
+        reload = page.Mode is Navigation.Automatic or Navigation.Refresh,
+        automatic = page.Mode == Navigation.Automatic
+    });
+
+    private void UpdateReader()
+    {
+        if (current is not null) Send(new { kind = "state", id = current.Id, state = State() });
+    }
+
+    private sealed record Message(string Kind, string Id, string? Option = null, int Index = -1,
+        string? Target = null, int Count = 0, int Current = 0, int Headings = 0,
+        ReadingMark? Mark = null, ReadingMark? Previous = null, bool Visible = false);
+
+    private async void Receive(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        if (closing || args.Source != ReaderUrl || sender.Source != ReaderUrl) return;
+        try
+        {
+            var json = args.WebMessageAsJson;
+            if (json.Length > 32768) return;
+            var message = JsonSerializer.Deserialize<Message>(json, Json);
+            if (message is null) return;
+            if (message.Kind == "ready" && message.Id == "" && !ready)
+            {
+                ready = true;
+                if (pending is not null) Display(pending);
+                else if (current is not null)
+                {
+                    pending = new(current, root, Navigation.Open, reading);
+                    Display(pending);
+                }
+                return;
+            }
+            if (!ready || string.IsNullOrEmpty(message.Id)) return;
+            if (message.Kind == "displayed" && pending?.Document.Id == message.Id)
+            {
+                Displayed(pending, message);
+                return;
+            }
+            if (message.Kind == "error" && pending?.Document.Id == message.Id)
+            {
+                Failed(pending.Mode == Navigation.Automatic ? UpdateFailure :
+                    "문서를 표시하지 못했습니다. 다른 Markdown 파일을 열어 주세요.");
+                return;
+            }
+            if (current is null || current.Id != message.Id) return;
+            switch (message.Kind)
+            {
+                case "position":
+                    Remember(message.Mark);
+                    break;
+                case "visit" when message.Mark is { Valid:true } mark && !opening:
+                    Push(mark);
+                    break;
+                case "link" when message.Target is { Length: >0 and <=4096 }:
+                    await FollowLinkAsync(message.Target);
+                    break;
+                case "drop":
+                    await OpenDroppedFileAsync(args.AdditionalObjects);
+                    break;
+                case "complete":
+                    Busy.Visibility = Visibility.Collapsed;
+                    break;
+                case "results" when message.Current >= 0 && message.Current <= message.Count:
+                    Matches.Text = Query.Text.Length == 0 ? "" : message.Count == 0 ? "결과 없음" : $"{message.Current} / {message.Count}";
+                    break;
+                case "tocVisibility":
+                    TocButton.IsChecked = message.Visible;
+                    break;
+                case "toggle" when message.Option == "toc":
+                    preferences.ShowToc = !preferences.ShowToc;
+                    Changed();
+                    break;
+                case "toggle" when message.Option is "numbers" or "wrap":
+                    var p = preferences.Current;
+                    preferences.Current = message.Option == "numbers"
+                        ? p with { Numbers = !p.Numbers } : p with { Wrap = !p.Wrap };
+                    Changed();
+                    break;
+                case "asset" when message.Index >= 0 && message.Target is { Length: <= 4096 }:
+                case "chooseImage" when message.Index >= 0 && message.Target is { Length: <=4096 }:
+                    await ProvideImageAsync(current, message);
+                    break;
+                case "key":
+                    switch (message.Option)
+                    {
+                        case "back": await GoBackAsync(); break;
+                        case "F5": await RefreshAsync(); break;
+                        case "KeyF": ShowSearch(); break;
+                        case "KeyO": PickDocument(); break;
+                        case "Escape": Escape(); break;
+                        case "F11": ToggleFocus(); break;
+                        case "F3": ShowSearch(); Search(1); break;
+                        case "previous": ShowSearch(); Search(-1); break;
+                    }
+                    break;
+            }
+        }
+        catch (JsonException) { }
+        catch (Exception ex) { Warn("문서 처리 중 오류가 발생했습니다. " + ex.Message); }
+    }
+
+    private async Task ProvideImageAsync(LocalDocument doc, Message message)
+    {
+        ImageData? image = null;
+        try
+        {
+            string? path = message.Kind == "asset"
+                ? chosenImages.GetValueOrDefault(message.Target!) ?? doc.ResolveImage(message.Target!)
+                : await PickAsync(".svg",".png",".jpg",".jpeg",".webp",".gif",".bmp");
+            if (path is null) return;
+            image = await LocalDocument.ReadImageAsync(path);
+            if (doc == current && message.Kind == "chooseImage") chosenImages[message.Target!] = path;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // A missing or rejected image has an inline fallback. Do not discard the document.
+        }
+        if (doc == current) Send(new { kind = "image", id = doc.Id, message.Index, image });
+    }
+}

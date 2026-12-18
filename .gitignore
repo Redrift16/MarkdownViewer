@@ -1,0 +1,16 @@
+node_modules/
+/.npm-cache/
+/.playwright-cli/
+/output/
+/design/index.html
+/design/assets/
+/design/local/
+*.log
+bin/
+obj/
+.vs/
+*.csproj.user
+*.WebView2/
+*.msix
+*.pfx
+*.p12

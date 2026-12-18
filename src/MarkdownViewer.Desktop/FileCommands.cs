@@ -1,0 +1,112 @@
+using MarkdownViewer.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.Web.WebView2.Core;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+
+namespace MarkdownViewer.Desktop;
+
+public sealed partial class MainWindow
+{
+    private void ConfigureFileCommands()
+    {
+        // Child controls, including WebView2, may already have handled the routed event.
+        Shell.AddHandler(UIElement.DragEnterEvent, new DragEventHandler(DragFile), true);
+        Shell.AddHandler(UIElement.DragOverEvent, new DragEventHandler(DragFile), true);
+        Shell.AddHandler(UIElement.DropEvent, new DragEventHandler(DropFile), true);
+        var recent = new MenuFlyout { Placement = FlyoutPlacementMode.Bottom };
+        recent.Opening += (_, _) =>
+        {
+            SaveReading();
+            recent.Items.Clear();
+            foreach (var file in history.Read())
+            {
+                var item = new MenuFlyoutItem { Text = Path.GetFileName(file.Path) + "  ·  " + Path.GetDirectoryName(file.Path) };
+                ToolTipService.SetToolTip(item, file.Path);
+                item.Click += async (_, _) => await OpenAsync(file.Path);
+                recent.Items.Add(item);
+            }
+            if (recent.Items.Count == 0)
+                recent.Items.Add(new MenuFlyoutItem { Text = "최근에 연 문서가 없습니다.", IsEnabled = false });
+        };
+        RecentButton.Flyout = recent;
+
+        foreach (var file in history.Read().Take(3))
+        {
+            if (WelcomeRecent.Children.Count == 0)
+                WelcomeRecent.Children.Add(new TextBlock { Text = "최근 문서", Opacity = .75, Margin = new Thickness(0,0,0,4) });
+            var button = new Button
+            {
+                Content = new TextBlock { Text = Path.GetFileName(file.Path), TextTrimming = TextTrimming.CharacterEllipsis },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left
+            };
+            ToolTipService.SetToolTip(button, file.Path);
+            button.Click += async (_, _) => await OpenAsync(file.Path);
+            WelcomeRecent.Children.Add(button);
+        }
+
+        var editors = new MenuFlyout { Placement = FlyoutPlacementMode.Bottom };
+        foreach (var code in new[] { true, false })
+        {
+            var name = code ? "Visual Studio Code" : "Zettlr";
+            var item = new MenuFlyoutItem { Text = name };
+            item.Click += (_, _) =>
+            {
+                if (current is null) return;
+                if (Editors.Locate(code) is not { } executable)
+                {
+                    Warn(name + "의 실행 파일을 기본 설치 폴더에서 찾지 못했습니다.");
+                    return;
+                }
+                if (!File.Exists(current.FullPath)) { Warn("현재 문서가 디스크에 없습니다."); return; }
+                try { System.Diagnostics.Process.Start(Editors.StartInfo(executable, current))?.Dispose(); }
+                catch (Exception e) { Warn(name + "로 파일을 열지 못했습니다. " + e.Message); }
+            };
+            editors.Items.Add(item);
+        }
+        EditButton.Flyout = editors;
+    }
+
+    private void DragFile(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.DragUIOverride.Caption = "Markdown 문서 열기";
+        e.Handled = true;
+    }
+
+    private async Task<bool> OpenDroppedFileAsync(IReadOnlyList<object>? items)
+    {
+        string? path = items switch
+        {
+            [StorageFile file] => file.Path,
+            [CoreWebView2File file] => file.Path,
+            _ => null
+        };
+        if (string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path) || !LocalDocument.IsMarkdown(path))
+        {
+            Warn("Markdown 파일 한 개를 놓아 주세요.");
+            return false;
+        }
+        if (!opening) await OpenAsync(path);
+        return true;
+    }
+
+    private async void DropFile(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        e.Handled = true;
+        var deferral = e.GetDeferral();
+        try
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            e.AcceptedOperation = await OpenDroppedFileAsync(items)
+                ? DataPackageOperation.Copy : DataPackageOperation.None;
+        }
+        catch (Exception ex) { Warn("놓은 파일을 열지 못했습니다. " + ex.Message); }
+        finally { deferral.Complete(); }
+    }
+}

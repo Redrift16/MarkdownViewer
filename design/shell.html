@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko" data-style="A" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{hash}}'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarkdownViewer</title>
+<style>{{css}}</style>
+</head>
+<body>
+<header id="tools">
+  <div class="identity">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="currentColor" d="M2 6Q2 4 4 4C8 4 11 5 15 7.5V29C11 26.5 7 25.5 3.5 25.5Q2 25.5 2 24Z"/>
+      <path fill="currentColor" d="M17 8C21 5.5 25 4 28 4Q30 4 30 6V24Q30 25.5 28.5 25.5C25 25.5 21 26.5 17 29Z"/>
+      <path fill="var(--panel)" d="M21 6V17L23.6 14.8L26 15.6V4Z"/>
+    </svg>
+    <span class="brand">MarkdownViewer</span>
+    <span class="filename"></span>
+  </div>
+  <nav id="styles" aria-label="디자인 시안"></nav>
+  <div class="actions">
+    <button id="tocToggle" aria-label="목차" aria-controls="toc" title="목차 (Alt+T)"><i data-icon="list"></i><span>목차</span></button>
+    <button id="settingsToggle" aria-label="읽기 설정" aria-controls="settings" aria-expanded="false" title="읽기 설정 (Alt+S)"><i data-icon="sliders"></i><span>읽기 설정</span></button>
+    <span class="divide"></span>
+    <button id="focus" title="집중 모드 (Alt+F)" aria-label="집중 모드"><i data-icon="focus"></i></button>
+  </div>
+  <div id="progress"></div>
+</header>
+<button id="restore" aria-label="도구 모음 표시" title="도구 모음 표시 (Esc)" hidden><i data-icon="exit"></i></button>
+<div id="shade" hidden></div>
+<div id="layout">
+  <aside id="toc" aria-label="문서 목차" hidden>
+    <div class="panel-head"><strong><i data-icon="list"></i>목차</strong><button title="목차 닫기" aria-label="목차 닫기" id="tocClose"><i data-icon="x"></i></button></div>
+    <nav id="contents" aria-label="제목으로 이동"></nav>
+  </aside>
+  <main id="page">
+    <div class="filebar"><i data-icon="file"></i><span class="filename"></span><span class="trail"><i data-icon="right"></i><span id="section"></span></span></div>
+    <article id="reader" aria-label="문서 본문"></article>
+  </main>
+</div>
+<nav id="margin" aria-label="절 바로가기"></nav>
+<div id="jump">
+  <button id="up" title="이전 제목 (Alt+↑)" aria-label="이전 제목"><i data-icon="up"></i></button>
+  <button id="down" title="다음 제목 (Alt+↓)" aria-label="다음 제목"><i data-icon="down"></i></button>
+</div>
+<aside id="settings" aria-label="읽기 설정" hidden>
+  <div class="panel-head"><strong>읽기 설정</strong><button id="settingsClose" aria-label="설정 닫기"><i data-icon="x"></i></button></div>
+  <div class="options">
+    <fieldset><legend>테마</legend>
+      <div id="themes">
+        <button data-mode="light"><i data-icon="sun"></i>밝게</button>
+        <button data-mode="ivory"><i data-icon="book"></i>아이보리</button>
+        <button data-mode="dark"><i data-icon="moon"></i>어둡게</button>
+      </div>
+    </fieldset>
+    <label class="opt">본문 글꼴<select id="font">
+      <option value="sans">Pretendard</option><option value="serif">나눔명조</option>
+      <option value="system">맑은 고딕</option>
+    </select></label>
+    <div id="ranges"></div>
+    <label class="opt">코드 줄바꿈<input type="checkbox" id="wrap"></label>
+    <label class="opt">코드 줄 번호<input type="checkbox" id="numbers"></label>
+    <label class="opt lock">시안 전환 시 글자 설정 고정<input type="checkbox" id="lock"></label>
+    <button id="reset"><i data-icon="reset"></i>시안 기본값 복원</button>
+  </div>
+</aside>
+<dialog id="detail" aria-labelledby="detailTitle">
+  <div class="panel-head"><strong id="detailTitle"></strong>
+    <div class="magnify">
+      <button data-step="-1" aria-label="축소"><i data-icon="minus"></i></button>
+      <button data-step="0" title="배율 초기화">100%</button>
+      <button data-step="1" aria-label="확대"><i data-icon="plus"></i></button>
+    </div>
+    <button id="closeDetail"><i data-icon="exit"></i>본문으로</button>
+  </div>
+  <div id="sheet"><div id="enlarged"></div></div>
+</dialog>
+<div role="status" id="notice" hidden></div>
+<template id="document">{{data}}</template>
+<template id="font-licenses">{{licenses}}</template>
+<script>{{js}}</script>
+</body>
+</html>
