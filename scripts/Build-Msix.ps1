@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$CertificateThumbprint,
+    [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$CertificateThumbprint = '2AD9DD0F222A2D85BDC5275CDDE74B15FA10450F',
     [Parameter(Mandatory)][version]$Version
 )
 $ErrorActionPreference = 'Stop'
