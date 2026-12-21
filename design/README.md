@@ -51,7 +51,7 @@ npm run verify
 npm run verify -- --edge
 ```
 
-- `scripts/build.mjs`가 [1단계 문서](../docs/01-design.md)의 경로 두 개를 읽습니다. 파일 위치가 달라졌다면 `npm run build -- "원문.md" "그래프.svg"`처럼 두 경로를 지정합니다. 원문의 이미지 링크 중 SVG 파일 이름이 일치하는 한 건만 로컬 그래프에 연결합니다. 다른 링크는 읽지 않습니다.
+- `scripts/build.mjs`와 `scripts/verify.mjs`는 Git에서 제외한 `design/local/sources.txt`에서 원문과 그래프의 경로를 한 줄씩 읽습니다. 형식은 [1단계 문서](../docs/01-design.md#동일한-비교-원문)를 참고하세요. 빌드할 때만 다른 파일을 쓰려면 `npm run build -- "원문.md" "그래프.svg"`처럼 두 경로를 지정합니다. 원문의 이미지 링크 중 SVG 파일 이름이 일치하는 한 건만 로컬 그래프에 연결합니다. 다른 링크는 읽지 않습니다.
 - `scripts/verify.mjs`는 문서에 지정된 원문과 그 행 번호를 기준으로 합니다. 입력 문서를 바꾸면 비교할 구간과 예상 개수도 다시 정해야 합니다. 브라우저에서 열어 보기만 할 때는 위 명령이 필요 없습니다.
 - `src/MarkdownViewer.Renderer/`에 공통 표시, 위치 복원, 확대와 복사 로직이 있습니다. `design/shell.html`, `compare.ts`, `compare.css`, `styles.css`가 시안 전환과 화면 배치를 담당합니다. Markdown 파싱은 markdown-it, 코드 강조는 highlight.js, 도식은 Mermaid, 정제는 DOMPurify를 사용합니다.
 - 원문은 Base64로 담은 JSON에서 읽습니다. 이 인코딩은 암호화가 아닙니다. **생성 HTML, 캡처, 검증 출력에는 개인 자료가 포함됩니다.** `design/index.html`과 `output/`은 Git에서 제외했습니다. 외부에 공유하지 마세요.

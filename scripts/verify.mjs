@@ -4,13 +4,14 @@ import { pathToFileURL, fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import MarkdownIt from 'markdown-it'
 import { chromium } from 'playwright'
+import { comparisonPaths } from './sources.mjs'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const edge = process.argv.includes('--edge')
 const out = edge ? 'output/playwright/edge' : 'output/playwright'
 await mkdir(out, { recursive:true })
 const hash = input => createHash('sha256').update(input).digest('hex')
-const paths = (await readFile('docs/01-design.md','utf8')).match(/^[A-Za-z]:\\.*\.(?:md|svg)\s*$/gm).map(p => p.trim())
+const paths = await comparisonPaths()
 const [source, chart] = await Promise.all(paths.map(p => readFile(p)))
 const text = source.toString('utf8')
 const html = await readFile('design/index.html', 'utf8')

@@ -3,14 +3,13 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { comparisonPaths } from './sources.mjs'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const digest = (bytes, encoding = 'hex') => createHash('sha256').update(bytes).digest(encoding)
 const read = path => readFile(path, 'utf8')
 async function comparisonData() {
-  const instructions = await read('docs/01-design.md')
-  const defaults = instructions.match(/^[A-Za-z]:\\.*\.(?:md|svg)\s*$/gm).map(line => line.trim())
-  const [md, svg] = process.argv.length > 2 ? process.argv.slice(2) : defaults
+  const [md, svg] = process.argv.length > 2 ? process.argv.slice(2) : await comparisonPaths()
   if (!md || !svg) throw new Error('Markdown과 SVG 경로를 순서대로 지정하세요.')
   const source = await readFile(md)
   const chart = await readFile(svg)
