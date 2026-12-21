@@ -156,13 +156,16 @@ public sealed partial class MainWindow : Window
             if (presenter.PreferredMinimumWidth != width) presenter.PreferredMinimumWidth = width;
             if (presenter.PreferredMinimumHeight != height) presenter.PreferredMinimumHeight = height;
         }
-        // Keep tabs clear of the caption buttons. The footer's remaining width is the drag region.
+        // Keep tabs clear of the caption buttons, and keep one caption button's width (46 px) to drag the
+        // window by even when tabs overflow, as File Explorer does. TabView reserves the footer's desired width.
         double right = Math.Ceiling(AppWindow.TitleBar.RightInset / scale), left = Math.Ceiling(AppWindow.TitleBar.LeftInset / scale);
-        TabFiller.MinWidth = CaptionInset.Width = right;
+        CaptionInset.Width = right;
+        TabFiller.MinWidth = right + DragWidth;
         TabIcon.Margin = new Thickness(12 + left, TabIcon.Margin.Top, 6, 0);
         SingleIcon.Margin = new Thickness(12 + left, 0, 6, 0);
     }
 
+    private const double DragWidth = 46;
     private UIElement? dragRegion;
 
     internal void UpdateTitle()

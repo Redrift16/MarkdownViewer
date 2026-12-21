@@ -32,6 +32,11 @@ public partial class App : Application
     protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+        if (IsDuplicateSelection(activation))
+        {
+            Exit();
+            return;
+        }
         var queue = DispatcherQueue.GetForCurrentThread();
         var key = Path.GetFileName(DataFolder);
         instance = AppInstance.FindOrRegisterForKey(key);
@@ -88,6 +93,24 @@ public partial class App : Application
         }
         if (window is null) (window = new MainWindow()).Start(null);
         if (files.Warning is not null) window.Selected?.Warn(files.Warning);
+    }
+
+    // Opening several selected files starts one process per file, and each process's file activation
+    // carries the whole selection. Only the process started for the first file delivers it; the others
+    // leave before registering or redirecting, so every file opens once.
+    private static bool IsDuplicateSelection(AppActivationArguments activation)
+    {
+        try
+        {
+            if (activation.Data is not IFileActivatedEventArgs { Files.Count: > 1 } files) return false;
+            var own = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault();
+            if (string.IsNullOrEmpty(own) || files.Files[0].Path is not { Length: > 0 } first) return false;
+            return !string.Equals(Path.GetFullPath(own), Path.GetFullPath(first), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException or COMException)
+        {
+            return false;
+        }
     }
 
     private LaunchFiles Documents(AppActivationArguments activation, bool redirected)
