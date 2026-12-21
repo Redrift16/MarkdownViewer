@@ -104,20 +104,21 @@ public sealed partial class DocumentView
         e.Handled = true;
     }
 
-    private async Task<bool> OpenDroppedFileAsync(IReadOnlyList<object>? items)
+    private bool OpenDroppedFiles(IReadOnlyList<object>? items)
     {
-        string? path = items switch
+        var paths = (items ?? []).Select(item => item switch
         {
-            [StorageFile file] => file.Path,
-            [CoreWebView2File file] => file.Path,
+            StorageFile file => file.Path,
+            CoreWebView2File file => file.Path,
             _ => null
-        };
-        if (string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path) || !LocalDocument.IsMarkdown(path))
+        }).OfType<string>().Where(Path.IsPathFullyQualified);
+        var files = LaunchFiles.From(paths, null);
+        if (files.Paths.Count == 0)
         {
-            Warn("Markdown 파일 한 개를 놓아 주세요.");
+            Warn("Markdown 파일을 놓아 주세요.");
             return false;
         }
-        if (!opening) await Owner.OpenFileAsync(path);
+        if (!opening) App.Open(files, Owner);
         return true;
     }
 
@@ -129,7 +130,7 @@ public sealed partial class DocumentView
         try
         {
             var items = await e.DataView.GetStorageItemsAsync();
-            e.AcceptedOperation = await OpenDroppedFileAsync(items)
+            e.AcceptedOperation = OpenDroppedFiles(items)
                 ? DataPackageOperation.Copy : DataPackageOperation.None;
         }
         catch (Exception ex) { Warn("놓은 파일을 열지 못했습니다. " + ex.Message); }

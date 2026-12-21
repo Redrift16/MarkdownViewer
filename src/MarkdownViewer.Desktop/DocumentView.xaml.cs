@@ -1,9 +1,11 @@
 using MarkdownViewer.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Windows.Storage.Pickers;
 using Windows.System;
 
@@ -29,6 +31,7 @@ public sealed partial class DocumentView : UserControl
     {
         Owner = owner;
         InitializeComponent();
+        loadingOptions = false;
         Tab.Tag = this;
         ConfigureMenus();
         ConfigureFileCommands();
@@ -36,6 +39,8 @@ public sealed partial class DocumentView : UserControl
         Shell.SizeChanged += (_, args) => OpenLabel.Visibility =
             args.NewSize.Width < 560 ? Visibility.Collapsed : Visibility.Visible;
         searchTimer.Tick += (_, _) => Search(0);
+        watchdog.Tick += (_, _) => RendererStalled();
+        GettingFocus += KeepFocusOnSelectedTab;
     }
 
     private void ToolsOpening(object sender, object args) => PinButton.IsChecked = Owner.AlwaysOnTop;
@@ -171,6 +176,7 @@ public sealed partial class DocumentView : UserControl
     {
         closing = true;
         searchTimer.Stop();
+        watchdog.Stop();
         watcher?.Dispose();
         CancelUpdate();
         SaveReading();
@@ -179,14 +185,41 @@ public sealed partial class DocumentView : UserControl
         Tab.Tag = null;
     }
 
-    internal void SetActive(bool active)
+    private bool active = true;
+
+    // Switching tabs changes only the opacity of the whole view. Collapsing it would blank the WebView2
+    // until it presents a new frame, and disabling it played the toolbar's disabled-to-enabled transition
+    // on every switch, which showed as a flash. Pointer input, keyboard focus and UI Automation skip
+    // the hidden views instead, and their WebView2 is asked to keep less memory.
+    internal void SetActive(bool value)
     {
-        if (IsHitTestVisible == active) return;
-        if (!active) DismissMenus();
-        // Collapsing a parent hides the WebView2 controller until it can present a new frame.
-        // Keep its viewport intact, but exclude inactive documents from pointer and keyboard input.
-        Opacity = active ? 1 : 0;
-        IsHitTestVisible = IsEnabled = active;
+        if (active == value) return;
+        active = value;
+        if (!value) DismissMenus();
+        Opacity = value ? 1 : 0;
+        IsHitTestVisible = value;
+        ApplyMemoryTarget();
+    }
+
+    private void ApplyMemoryTarget()
+    {
+        if (!closing && Browser?.CoreWebView2 is { } web) web.MemoryUsageTargetLevel =
+            active ? CoreWebView2MemoryUsageTargetLevel.Normal : CoreWebView2MemoryUsageTargetLevel.Low;
+    }
+
+    private void KeepFocusOnSelectedTab(UIElement sender, GettingFocusEventArgs args)
+    {
+        if (active || args.Cancel) return;
+        if (Owner.Selected?.Tab is { Visibility: Visibility.Visible } tab && tab != args.NewFocusedElement && args.TrySetNewFocusedElement(tab)) return;
+        args.TryCancel();
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new ViewPeer(this);
+
+    private sealed class ViewPeer(DocumentView owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override IList<AutomationPeer>? GetChildrenCore() => owner.active ? base.GetChildrenCore() : null;
+        protected override bool IsOffscreenCore() => !owner.active || base.IsOffscreenCore();
     }
 
     private void DismissMenus()

@@ -35,7 +35,8 @@ public sealed class DocumentChanges : IDisposable
                     throw new IOException("저장 중입니다.");
                 return second;
             }
-            catch (Exception ex) when (attempt < 4 && ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            catch (Exception ex) when (attempt < 4 && ex is IOException or UnauthorizedAccessException or InvalidDataException &&
+                ex is not DocumentTooLargeException)
             {
                 await Task.Delay(120 << attempt, token);
             }

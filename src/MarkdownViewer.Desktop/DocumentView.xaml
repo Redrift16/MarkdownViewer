@@ -1,24 +1,80 @@
 <UserControl x:Class="MarkdownViewer.Desktop.DocumentView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="SettingsDivider" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+        <Style x:Key="SettingsPresenter" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+            <Setter Property="Padding" Value="18,16,32,18"/>
+            <Setter Property="MaxHeight" Value="640"/>
+            <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        </Style>
+        <Style x:Key="SettingsTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Resources>
     <Grid x:Name="Shell" RowDefinitions="Auto,Auto,Auto,*"
           AllowDrop="True" KeyboardAcceleratorPlacementMode="Hidden"
           Background="Transparent">
-        <Grid.Resources>
-            <Style x:Key="SettingsDivider" TargetType="Border">
-                <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}"/>
-                <Setter Property="Height" Value="1"/>
-                <Setter Property="Margin" Value="0,4"/>
-            </Style>
-            <Style x:Key="SettingsPresenter" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
-                <Setter Property="Padding" Value="18,16,32,18"/>
-                <Setter Property="MaxHeight" Value="640"/>
-                <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled"/>
-                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
-            </Style>
-        </Grid.Resources>
         <CommandBar Grid.Row="0" x:Name="Tools" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="True" Opening="ToolsOpening"
-                    Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="10,5">
+                    Background="{ThemeResource TabViewItemHeaderBackgroundSelected}" Padding="10,5">
+            <!-- Reading settings. Values are loaded each time it opens and every change applies at once. -->
+            <FlyoutBase.AttachedFlyout>
+                <Flyout x:Name="settings" Placement="BottomEdgeAlignedRight" Opening="SettingsOpening"
+                        FlyoutPresenterStyle="{StaticResource SettingsPresenter}">
+                    <StackPanel x:Name="Options" Spacing="12">
+                        <TextBlock Text="읽기 설정" Style="{StaticResource SettingsTitle}"/>
+                        <RadioButtons x:Name="ThemeChoice" Header="색상 테마 · 모든 스타일" MaxColumns="2" SelectionChanged="OptionChanged">
+                            <x:String>시스템 설정 따르기</x:String>
+                            <x:String>밝게</x:String>
+                            <x:String>어둡게</x:String>
+                            <x:String>아이보리</x:String>
+                        </RadioButtons>
+                        <RadioButtons x:Name="TocChoice" Header="목차 위치 · 모든 스타일" MaxColumns="2" SelectionChanged="OptionChanged">
+                            <x:String>왼쪽</x:String>
+                            <x:String>오른쪽</x:String>
+                        </RadioButtons>
+                        <Border Style="{StaticResource SettingsDivider}"/>
+                        <RadioButtons x:Name="DiagramChoice" Header="Mermaid 표현 방식" MaxColumns="2" SelectionChanged="OptionChanged">
+                            <x:String>자동</x:String>
+                            <x:String>곡선형</x:String>
+                            <x:String>직교형</x:String>
+                        </RadioButtons>
+                        <CheckBox x:Name="LocalImagesOption" Content="로컬 이미지 표시" Click="OptionChanged"/>
+                        <CheckBox x:Name="WebImagesOption" Content="웹 이미지 표시" Click="OptionChanged"/>
+                        <CheckBox x:Name="AutoLoadOption" Content="웹 이미지 자동 로딩" Click="OptionChanged"/>
+                        <Border Style="{StaticResource SettingsDivider}"/>
+                        <TextBlock x:Name="StyleSettingsTitle" Style="{StaticResource SettingsTitle}"/>
+                        <Slider x:Name="WidthSlider" AutomationProperties.Name="페이지 너비" StepFrequency="10" ValueChanged="OptionChanged"/>
+                        <CheckBox x:Name="FullWidthOption" Content="창 너비에 맞춤" Click="OptionChanged"/>
+                        <Border Style="{StaticResource SettingsDivider}"/>
+                        <RadioButtons x:Name="FontChoice" Header="본문 글꼴" MaxColumns="2" SelectionChanged="OptionChanged">
+                            <x:String>Pretendard</x:String>
+                            <x:String>나눔명조</x:String>
+                            <x:String>맑은 고딕</x:String>
+                        </RadioButtons>
+                        <Slider x:Name="SizeSlider" AutomationProperties.Name="본문 크기" Minimum="14" Maximum="26" StepFrequency="1" ValueChanged="OptionChanged"/>
+                        <Slider x:Name="LeadingSlider" AutomationProperties.Name="줄 높이" Minimum="1.4" Maximum="2.4" StepFrequency="0.05" ValueChanged="OptionChanged"/>
+                        <Slider x:Name="GapSlider" AutomationProperties.Name="문단 간격" Minimum="6" Maximum="36" StepFrequency="1" ValueChanged="OptionChanged"/>
+                        <Border Style="{StaticResource SettingsDivider}"/>
+                        <RadioButtons x:Name="MonoChoice" Header="코드 글꼴" MaxColumns="2" SelectionChanged="OptionChanged">
+                            <x:String>JetBrains Mono</x:String>
+                            <x:String>Consolas</x:String>
+                            <x:String>Cascadia Mono</x:String>
+                        </RadioButtons>
+                        <Slider x:Name="CodeSlider" AutomationProperties.Name="코드 크기" Minimum="12" Maximum="23" StepFrequency="1" ValueChanged="OptionChanged"/>
+                        <CheckBox x:Name="WrapOption" Content="코드 줄바꿈" Click="OptionChanged"/>
+                        <CheckBox x:Name="NumbersOption" Content="코드 줄 번호" Click="OptionChanged"/>
+                        <Border Style="{StaticResource SettingsDivider}"/>
+                        <Button Content="이 스타일의 기본값 복원" HorizontalAlignment="Stretch" Click="ResetClicked"/>
+                    </StackPanel>
+                </Flyout>
+            </FlyoutBase.AttachedFlyout>
             <CommandBar.Content>
                 <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                     <Button x:Name="OpenButton" Click="OpenClicked" ToolTipService.ToolTip="Markdown 파일 열기 (Ctrl+O)"

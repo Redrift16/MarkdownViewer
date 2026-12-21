@@ -39,6 +39,12 @@ public partial class App : Application
         {
             try
             {
+                if (activation.Data is ILaunchActivatedEventArgs { Arguments.Length: > 0 } launch)
+                    LaunchFiles.SaveWorkingFolder(DataFolder, launch.Arguments, Environment.CurrentDirectory);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try
+            {
                 AllowSetForegroundWindow(instance.ProcessId);
                 await instance.RedirectActivationToAsync(activation);
                 Exit();
@@ -51,35 +57,48 @@ public partial class App : Application
             }
         }
         if (instance.IsCurrent)
-            instance.Activated += (_, next) => queue.TryEnqueue(() => Launch(DocumentPath(next)));
-        Launch(DocumentPath(activation) ?? Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(LocalDocument.IsMarkdown));
+            instance.Activated += (_, next) => queue.TryEnqueue(() => Open(Documents(next, redirected: true)));
+        var files = Documents(activation, redirected: false);
+        if (files.Paths.Count == 0 && files.Warning is null)
+            files = LaunchFiles.From(Environment.GetCommandLineArgs().Skip(1), Environment.CurrentDirectory);
+        Open(files);
     }
 
-    private static void Launch(string? path)
+    // Open each document as a tab of the active window, or each in its own window when tabs are off.
+    // A drop keeps its window: the first document replaces the page there, as a single file always did.
+    internal static void Open(LaunchFiles files, MainWindow? into = null)
     {
-        if (path != null && Settings.UseTabs && Windows.LastOrDefault(w => w.Selected != null) is { } active)
+        MainWindow? window = into ?? (Settings.UseTabs ? Windows.LastOrDefault(w => w.Selected != null) : null);
+        if (window is not null && into is null && files.Paths.Count > 0) window.BringForward();
+        for (int i = 0; i < files.Paths.Count; i++)
         {
-            active.BringForward();
-            _ = active.OpenFileAsync(path);
+            if (window is null)
+            {
+                window = new MainWindow();
+                window.Start(files.Paths[i]);
+            }
+            else if (i == 0 || Settings.UseTabs) _ = window.OpenFileAsync(files.Paths[i]);
+            else (window = new MainWindow()).Start(files.Paths[i]);
         }
-        else new MainWindow().Start(path);
+        if (window is null) (window = new MainWindow()).Start(null);
+        if (files.Warning is not null) window.Selected?.Warn(files.Warning);
     }
 
-    private static string? DocumentPath(AppActivationArguments activation)
+    private LaunchFiles Documents(AppActivationArguments activation, bool redirected)
     {
-        if (activation.Data is IFileActivatedEventArgs files) return files.Files.FirstOrDefault()?.Path;
-        // A redirected full-trust launch carries the other process's command line.
-        if (activation.Data is not ILaunchActivatedEventArgs { Arguments.Length: > 0 } launch) return null;
+        if (activation.Data is IFileActivatedEventArgs files)
+            return LaunchFiles.From(files.Files.Select(file => file.Path), null);
+        if (activation.Data is not ILaunchActivatedEventArgs { Arguments.Length: > 0 } launch) return new([], null);
+        // A redirected full-trust launch carries the other process's command line, not its working folder.
+        string? folder = redirected ? LaunchFiles.TakeWorkingFolder(DataFolder, launch.Arguments) : Environment.CurrentDirectory;
         var argv = CommandLineToArgvW(launch.Arguments, out var count);
-        if (argv == IntPtr.Zero) return null;
+        if (argv == IntPtr.Zero) return new([], null);
         try
         {
+            var arguments = new List<string>();
             for (int i = 0; i < count; i++)
-            {
-                string? arg = Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * IntPtr.Size));
-                if (arg is not null && LocalDocument.IsMarkdown(arg)) return arg;
-            }
-            return null;
+                if (Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * IntPtr.Size)) is { } arg) arguments.Add(arg);
+            return LaunchFiles.From(arguments, folder);
         }
         finally { LocalFree(argv); }
     }

@@ -15,9 +15,15 @@ function Invoke-TestGit {
     return $result
 }
 
+# 다른 프로세스의 작업 폴더가 output 안에 있으면 Windows가 output 디렉터리 이동을 거부합니다.
+function Start-OutputHolder {
+    Start-Process pwsh -ArgumentList '-NoProfile', '-Command', 'Start-Sleep 900' -WorkingDirectory "$sandbox\output\msix" `
+        -WindowStyle Hidden -PassThru
+}
+
 function Assert-BuildFailure([string]$Version, [string]$Expected) {
     try {
-        & "$sandbox\scripts\Build-Msix.ps1" -Version $Version -CertificateThumbprint $CertificateThumbprint | Out-Null
+        & "$sandbox\scripts\Build-Msix.ps1" -Version $Version -CertificateThumbprint $CertificateThumbprint -WarningAction SilentlyContinue | Out-Null
     }
     catch {
         if ($_.Exception.Message -notlike "*$Expected*") { throw }
@@ -79,9 +85,23 @@ try {
     Move-Item -LiteralPath $stylesheet -Destination "$sandbox\design\icons\gallery.css"
     # Git이 태그를 쓰는 마지막 단계에서만 이름 충돌이 일어나도록 합니다.
     Invoke-TestGit tag 'v1.0.10.0/blocked'
-    Assert-BuildFailure '1.0.10.0' '태그 v1.0.10.0 생성에 실패'
+    # output을 붙잡은 상태에서도 파일 단위로 옮긴 뒤 실패하면 이전 output을 되돌립니다.
+    $holder = Start-OutputHolder
+    try {
+        Start-Sleep -Seconds 1
+        Assert-BuildFailure '1.0.10.0' '태그 v1.0.10.0 생성에 실패'
+    }
+    finally { Stop-Process -Id $holder.Id -ErrorAction SilentlyContinue; $holder.WaitForExit() }
 
-    & "$sandbox\scripts\Build-Msix.ps1" -Version '1.0.11.0' -CertificateThumbprint $CertificateThumbprint | Out-Null
+    $holder = Start-OutputHolder
+    try {
+        Start-Sleep -Seconds 1
+        & "$sandbox\scripts\Build-Msix.ps1" -Version '1.0.11.0' -CertificateThumbprint $CertificateThumbprint `
+            -WarningVariable fallback -WarningAction SilentlyContinue | Out-Null
+    }
+    finally { Stop-Process -Id $holder.Id -ErrorAction SilentlyContinue; $holder.WaitForExit() }
+    if (!($fallback | Where-Object { "$_" -like '*파일 단위로 옮깁니다*' })) { throw 'output 이동 거부 상황을 재현하지 못했습니다.' }
+    Write-Host '통과  output을 다른 프로세스가 사용 중일 때 파일 단위로 교체'
     $latest = "$sandbox\output\msix\MarkdownViewer-1.0.11.0-x64.msix"
     $entries = @(Get-ChildItem -LiteralPath "$sandbox\output" -Recurse -Force)
     if ($entries.Count -ne 2 -or $entries.FullName -notcontains $latest) { throw '최신 설치 파일 이외의 출력 발견' }

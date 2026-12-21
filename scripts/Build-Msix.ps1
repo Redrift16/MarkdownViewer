@@ -52,6 +52,44 @@ function Assert-LocalDirectory([string]$Path, [switch]$Recurse) {
     }
 }
 
+# 탐색기 창, 작업 폴더, 백신 검사처럼 하위 항목을 연 프로세스가 있으면 Windows가 디렉터리 이동을 거부합니다.
+# 그때는 파일을 하나씩 옮기고, 실패하면 옮긴 파일을 되돌립니다. 열려 있는 빈 폴더는 그대로 둡니다.
+function Move-Tree([string]$Source, [string]$Destination) {
+    if (!(Test-Path -LiteralPath $Destination)) {
+        try { [IO.Directory]::Move($Source, $Destination); return }
+        catch [IO.IOException], [UnauthorizedAccessException] {
+            Write-Warning "디렉터리 이동이 거부되어 파일 단위로 옮깁니다. $Source ($($_.Exception.Message))"
+        }
+    }
+    Assert-LocalDirectory $Source -Recurse
+    [IO.Directory]::CreateDirectory($Destination) | Out-Null
+    Assert-LocalDirectory $Destination -Recurse
+    $Source = (Get-Item -LiteralPath $Source -Force).FullName
+    $Destination = (Get-Item -LiteralPath $Destination -Force).FullName
+    $folders = @(Get-ChildItem -LiteralPath $Source -Recurse -Directory -Force)
+    $moved = [Collections.Generic.List[string[]]]::new()
+    try {
+        foreach ($folder in $folders) {
+            [IO.Directory]::CreateDirectory((Join-Path $Destination ([IO.Path]::GetRelativePath($Source, $folder.FullName)))) | Out-Null
+        }
+        foreach ($file in @(Get-ChildItem -LiteralPath $Source -Recurse -File -Force)) {
+            $target = [IO.Path]::GetFullPath((Join-Path $Destination ([IO.Path]::GetRelativePath($Source, $file.FullName))))
+            if (!$target.StartsWith("$Destination\", [StringComparison]::OrdinalIgnoreCase)) { throw "예상하지 못한 이동 위치 $target" }
+            [IO.File]::Move($file.FullName, $target)
+            $moved.Add(@($file.FullName, $target))
+        }
+    }
+    catch {
+        for ($i = $moved.Count - 1; $i -ge 0; $i--) { [IO.File]::Move($moved[$i][1], $moved[$i][0]) }
+        throw
+    }
+    foreach ($folder in $folders | Sort-Object { $_.FullName.Length } -Descending) {
+        try { [IO.Directory]::Delete($folder.FullName) }
+        catch { Write-Warning "사용 중인 빈 폴더를 남겨 둡니다. $($folder.FullName)" }
+    }
+    try { [IO.Directory]::Delete($Source) } catch { }
+}
+
 function New-SignedPackage([string]$stage, [string]$msix) {
     $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$CertificateThumbprint"
     if (!$cert.HasPrivateKey -or $cert.NotBefore -gt (Get-Date) -or $cert.NotAfter -le (Get-Date) -or
@@ -136,17 +174,17 @@ try {
         Assert-NewVersion
 
         # 태그 생성에 실패해도 이전 설치 파일과 검증 자료를 함께 되돌릴 수 있도록 보관합니다.
-        if (Test-Path -LiteralPath $output) { [IO.Directory]::Move($output, $previous) }
+        if (Test-Path -LiteralPath $output) { Move-Tree $output $previous }
         try {
-            [IO.Directory]::Move($ready, $output)
+            Move-Tree $ready $output
             $published = $true
             $tagMessage = git tag -a $tag $commit -m "MarkdownViewer $Version x64 설치본" -m "SHA-256 $hash" 2>&1
             if ($LASTEXITCODE) { throw "로컬 태그 $tag 생성에 실패했습니다. $tagMessage" }
             $tagged = $true
         }
         catch {
-            if ($published) { [IO.Directory]::Move($output, $ready) }
-            if (Test-Path -LiteralPath $previous) { [IO.Directory]::Move($previous, $output) }
+            if ($published) { Move-Tree $output $ready }
+            if (Test-Path -LiteralPath $previous) { Move-Tree $previous $output }
             throw
         }
     }

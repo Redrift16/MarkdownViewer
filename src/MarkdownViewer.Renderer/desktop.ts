@@ -1,5 +1,5 @@
 import {loadImages,type ImageOptions,type ImageResult} from './images'
-import {render, renderDiagrams, updateDiagram, type DocumentData} from './render'
+import {render, renderDiagrams, redrawDiagrams, setDiagramTheme, updateDiagram, type DocumentData} from './render'
 import {ReadingPosition, type ReadingMark} from './position'
 import {DocumentSearch} from './search'
 import {configureDetail, copyText} from './interactions'
@@ -185,6 +185,7 @@ async function open(cmd:Extract<Command,{kind:'open'}>) {
     if (cmd.fragment) anchors.get(cmd.fragment.toLowerCase())?.scrollIntoView({block:'start'})
     else if (saved) position.restore(saved)
   }
+  setDiagramTheme(state.theme)
   await renderDiagrams(reader, mutate=>{if (cmd.id===id) change(mutate)},state.diagram)
   if (cmd.id===id) send('complete',{headings:titles.length, diagrams:reader.querySelectorAll('.rendered').length})
 }
@@ -325,7 +326,9 @@ chrome.webview.addEventListener('message',({data:cmd})=>{
           document.querySelector<HTMLDialogElement>("dialog[open]:has(.image)")?.close()
           imageResult=loadImages(reader,state,send,change)
         }
+        const themed = setDiagramTheme(state.theme)
         if (old.diagram!==state.diagram) void renderDiagrams(reader,change,state.diagram)
+        else if (themed) void redrawDiagrams(reader,change,state.diagram ?? 'Auto')
         apply()
       })
       break

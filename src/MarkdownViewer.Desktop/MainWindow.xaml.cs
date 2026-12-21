@@ -23,7 +23,8 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        // Caption buttons of the standard height sit in the 40 px tab strip, as in Notepad and Terminal.
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "MarkdownViewer.ico"));
         var screen = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var size = new SizeInt32(Math.Min(1340, screen.Width - 40), Math.Min(920, screen.Height - 48));
@@ -154,8 +155,11 @@ public sealed partial class MainWindow : Window
             if (presenter.PreferredMinimumWidth != width) presenter.PreferredMinimumWidth = width;
             if (presenter.PreferredMinimumHeight != height) presenter.PreferredMinimumHeight = height;
         }
-        CaptionInset.Width = Math.Ceiling(AppWindow.TitleBar.RightInset / scale);
-        ReaderTitleBar.Padding = new Thickness(Math.Ceiling(AppWindow.TitleBar.LeftInset / scale), 0, 0, 0);
+        // Keep tabs clear of the caption buttons. The footer's remaining width is the drag region.
+        double right = Math.Ceiling(AppWindow.TitleBar.RightInset / scale), left = Math.Ceiling(AppWindow.TitleBar.LeftInset / scale);
+        TabFiller.MinWidth = CaptionInset.Width = right;
+        TabIcon.Margin = new Thickness(12 + left, TabIcon.Margin.Top, 6, 0);
+        SingleIcon.Margin = new Thickness(12 + left, 0, 6, 0);
     }
 
     private UIElement? dragRegion;
@@ -166,6 +170,7 @@ public sealed partial class MainWindow : Window
         var filename = active?.Filename;
         Title = filename is null ? "MarkdownViewer" : filename + " — MarkdownViewer";
         Tabs.Visibility = ShowTabs ? Visibility.Visible : Visibility.Collapsed;
+        SingleTitleBar.Visibility = ShowTabs ? Visibility.Collapsed : Visibility.Visible;
         SingleTitle.Text = App.Settings.UseTabs ? "" : filename ?? "MarkdownViewer";
         FocusMore.Visibility = ExitFocus.Visibility = active?.IsFocusedMode == true
             ? Visibility.Visible : Visibility.Collapsed;

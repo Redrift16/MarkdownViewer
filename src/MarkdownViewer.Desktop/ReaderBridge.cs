@@ -22,6 +22,7 @@ public sealed partial class DocumentView
         await browser.EnsureCoreWebView2Async();
         if (closing || browser != Browser) return;
         var web = browser.CoreWebView2;
+        ApplyMemoryTarget();
         web.Settings.AreDevToolsEnabled = false;
         web.Settings.AreHostObjectsAllowed = false;
         web.Settings.AreDefaultScriptDialogsEnabled = false;
@@ -50,6 +51,14 @@ public sealed partial class DocumentView
         };
         web.DownloadStarting += (_, args) => args.Cancel = true;
         web.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
+        web.ProcessFailed += (_, args) =>
+        {
+            if (browser != Browser || closing) return;
+            // A renderer or browser process that ended takes only this page with it. Other kinds recover by themselves.
+            if (args.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or
+                CoreWebView2ProcessFailedKind.RenderProcessUnresponsive or CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                DispatcherQueue.TryEnqueue(() => RestartReader("읽기 화면이 예기치 않게 종료되어 다시 표시했습니다."));
+        };
         web.WebMessageReceived += (sender, args) =>
         {
             if (browser == Browser) Receive(sender, args);
@@ -75,13 +84,61 @@ public sealed partial class DocumentView
         if (ready && !closing) Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data, Json));
     }
 
-    private void Display(PageRequest page) => Send(new
+    private readonly DispatcherTimer watchdog = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly Queue<DateTime> restarts = new();
+
+    // The renderer answers each page with "displayed" or "error". Without an answer the tab would stay
+    // in the opening state, so automatic updates and F5 would stop for good.
+    private void Expect()
+    {
+        watchdog.Stop();
+        if (!closing && pending is not null) watchdog.Start();
+    }
+
+    private void RendererStalled()
+    {
+        watchdog.Stop();
+        if (closing || pending is null) return;
+        RestartReader("읽기 화면이 응답하지 않아 다시 시작했습니다.");
+    }
+
+    // Reuse the path that moves a tab between windows: keep the document, position, search,
+    // back stack and watcher, and replace only the WebView2 that hosts the page.
+    private void RestartReader(string message)
+    {
+        if (closing) return;
+        var now = DateTime.UtcNow;
+        while (restarts.Count > 0 && now - restarts.Peek() > TimeSpan.FromMinutes(2)) restarts.Dequeue();
+        if (restarts.Count >= 3)
+        {
+            watchdog.Stop();
+            pending = null;
+            opening = false;
+            Warn("읽기 화면이 계속 종료되어 더 이상 다시 시작하지 않습니다. 탭을 닫고 문서를 다시 열어 주세요.");
+            return;
+        }
+        restarts.Enqueue(now);
+        // A page that never answered is dropped. The page on screen comes back where it was being read.
+        watchdog.Stop();
+        pending = null;
+        opening = changedWhileOpening = false;
+        if (current is null) Failed(message);
+        DetachBrowser();
+        Start(null);
+        Warn(message);
+    }
+
+    private void Display(PageRequest page)
+    {
+        Expect();
+        Send(new
     {
         kind = "open", id = page.Document.Id, document = new { page.Document.Filename, page.Document.Markdown },
         state = State(), page.Mark, page.Fragment,
         reload = page.Mode is Navigation.Automatic or Navigation.Refresh,
         automatic = page.Mode == Navigation.Automatic
     });
+    }
 
     private void UpdateReader()
     {
@@ -137,7 +194,7 @@ public sealed partial class DocumentView
                     await FollowLinkAsync(message.Target);
                     break;
                 case "drop":
-                    await OpenDroppedFileAsync(args.AdditionalObjects);
+                    OpenDroppedFiles(args.AdditionalObjects);
                     break;
                 case "results" when message.Current >= 0 && message.Current <= message.Count:
                     Matches.Text = Query.Text.Length == 0 ? "" : message.Count == 0 ? "결과 없음" : $"{message.Current} / {message.Count}";
@@ -226,11 +283,13 @@ public sealed partial class DocumentView
             else
             {
                 if (!preferences.LocalImages) return;
-                string? path = message.Kind == "asset"
-                    ? chosenImages.GetValueOrDefault(target) ?? doc.ResolveImage(target)
+                // The document's folder and a file the user picked are trusted. Only the path below them is checked.
+                string? chosen = message.Kind == "asset"
+                    ? chosenImages.GetValueOrDefault(target)
                     : await PickAsync(".svg",".png",".jpg",".jpeg",".webp",".gif",".bmp");
+                string? path = chosen ?? (message.Kind == "asset" ? doc.ResolveImage(target) : null);
                 if (path is null || token.IsCancellationRequested) return;
-                image = await LocalDocument.ReadImageAsync(path);
+                image = await LocalDocument.ReadImageAsync(path, chosen is null ? doc.Folder : Path.GetDirectoryName(chosen));
                 if (!token.IsCancellationRequested && message.Kind == "chooseImage") chosenImages[target] = path;
             }
         }

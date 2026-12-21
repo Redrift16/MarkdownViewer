@@ -48,8 +48,6 @@ public sealed partial class DocumentView
                     i == (int)preferences.Style ? "AccentButtonStyle" : "DefaultButtonStyle"];
         };
         StyleButton.Flyout = menu;
-
-        settings.FlyoutPresenterStyle = (Style)Shell.Resources["SettingsPresenter"];
     }
 
     private static FrameworkElement Preview(ReadingStyle style)
@@ -83,8 +81,6 @@ public sealed partial class DocumentView
         return paper;
     }
 
-    private readonly Flyout settings = new() { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-
     private void SettingsClicked(object sender, RoutedEventArgs e) => ShowSettings(Tools);
 
     private void ShowSettings(FrameworkElement anchor)
@@ -94,7 +90,6 @@ public sealed partial class DocumentView
         DispatcherQueue.TryEnqueue(() =>
         {
             if (closing || !IsLoaded || Owner.Selected != this) return;
-            settings.Content = CreateOptions();
             settings.ShowAt(anchor);
         });
     }
@@ -109,90 +104,78 @@ public sealed partial class DocumentView
         Owner.Activate();
     }
 
-    private StackPanel CreateOptions()
-    {
-        var panel = new StackPanel { Width = Math.Clamp(Shell.ActualWidth - 76, 168, 300), Spacing = 12 };
-        void Divider() => panel.Children.Add(new Border { Style = (Style)Shell.Resources["SettingsDivider"] });
-        void TitleText(string value) => panel.Children.Add(new TextBlock { Text = value, FontSize = 16,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        void Choice(string label, string[] choices, int selected, Action<int> assign)
-        {
-            var options = new RadioButtons { Header = label, MaxColumns = 2 };
-            foreach (var choice in choices) options.Items.Add(choice);
-            options.SelectedIndex = selected;
-            options.SelectionChanged += (_, _) =>
-            {
-                if (options.SelectedIndex < 0 || selected == options.SelectedIndex) return;
-                selected = options.SelectedIndex;
-                assign(selected);
-                Changed();
-            };
-            panel.Children.Add(options);
-        }
-        Slider Range(string label, double value, double min, double max, double step, Action<double> assign)
-        {
-            var slider = new Slider { Maximum = max, Minimum = min, StepFrequency = step, Value = value };
-            AutomationProperties.SetName(slider, label);
-            string Caption(double n) => $"{label}    {n:0.##}" + (step < 1 ? "" : " px");
-            slider.Header = Caption(value);
-            slider.ValueChanged += (_, e) =>
-            {
-                double n = Math.Round(e.NewValue,2);
-                slider.Header = Caption(n);
-                assign(n);
-                Changed();
-            };
-            panel.Children.Add(slider);
-            return slider;
-        }
-        void Option(string label, bool value, Action<bool> assign)
-        {
-            var check = new CheckBox { Content = label, IsChecked = value };
-            check.Click += (_, _) => { assign(check.IsChecked == true); Changed(); };
-            panel.Children.Add(check);
-        }
+    private static readonly string[] Fonts = ["sans", "serif", "system"];
+    private static readonly string[] Monos = ["JetBrains", "Consolas", "Cascadia Mono"];
+    private bool loadingOptions = true; // Slider ranges in XAML raise ValueChanged during InitializeComponent.
 
-        TitleText("읽기 설정");
-        Choice("색상 테마 · 모든 스타일", ["시스템 설정 따르기", "밝게", "어둡게", "아이보리"],
-            (int)preferences.Theme, i => preferences.Theme = (ColorMode)i);
-        Choice("목차 위치 · 모든 스타일", ["왼쪽", "오른쪽"], preferences.TocOnRight ? 1 : 0,
-            i => preferences.TocOnRight = i == 1);
-        Divider();
-        Choice("Mermaid 표현 방식", ["자동", "곡선형", "직교형"], (int)preferences.Diagram,
-            i => preferences.Diagram = (DiagramMode)i);
-        Option("로컬 이미지 표시", preferences.LocalImages, value => preferences.LocalImages = value);
-        Option("웹 이미지 표시", preferences.WebImages, value => preferences.WebImages = value);
-        Option("웹 이미지 자동 로딩", preferences.AutoLoadWeb, value => preferences.AutoLoadWeb = value);
-        Divider();
-        TitleText(Names[(int)preferences.Style] + " 설정");
-        var p = preferences.Current;
-        var widthSlider = Range("페이지 너비", p.Width, Typography.MinimumWidth, Typography.MaximumWidth, 10,
-            n => preferences.Current = preferences.Current with { Width = (int)n });
-        widthSlider.IsEnabled = !p.FullWidth;
-        Option("창 너비에 맞춤", p.FullWidth, full =>
+    // The layout lives in DocumentView.xaml. Here the controls only take the saved values and write them back.
+    private void SettingsOpening(object sender, object args)
+    {
+        loadingOptions = true;
+        try
         {
-            widthSlider.IsEnabled = !full;
-            preferences.Current = preferences.Current with { FullWidth = full };
-        });
-        Divider();
-        string[] fonts = ["sans","serif","system"];
-        Choice("본문 글꼴", ["Pretendard","나눔명조","맑은 고딕"], Array.IndexOf(fonts,p.Font),
-            i => preferences.Current = preferences.Current with { Font = fonts[i] });
-        Range("본문 크기", p.Size,14,26,1, n => preferences.Current = preferences.Current with { Size = (int)n });
-        Range("줄 높이", p.Leading,1.4,2.4,.05, n => preferences.Current = preferences.Current with { Leading = n });
-        Range("문단 간격", p.Gap,6,36,1, n => preferences.Current = preferences.Current with { Gap = (int)n });
-        Divider();
-        string[] monos = ["JetBrains","Consolas","Cascadia Mono"];
-        Choice("코드 글꼴", ["JetBrains Mono","Consolas","Cascadia Mono"], Array.IndexOf(monos,p.Mono),
-            i => preferences.Current = preferences.Current with { Mono = monos[i] });
-        Range("코드 크기", p.Code,12,23,1, n => preferences.Current = preferences.Current with { Code = (int)n });
-        Option("코드 줄바꿈", p.Wrap, v => preferences.Current = preferences.Current with { Wrap = v });
-        Option("코드 줄 번호", p.Numbers, v => preferences.Current = preferences.Current with { Numbers = v });
-        Divider();
-        var reset = new Button { Content = "이 스타일의 기본값 복원", HorizontalAlignment = HorizontalAlignment.Stretch };
-        reset.Click += (_, _) => { preferences.ResetCurrent(); Changed(); settings.Hide(); };
-        panel.Children.Add(reset);
-        return panel;
+            Options.Width = Math.Clamp(Shell.ActualWidth - 76, 168, 300);
+            ThemeChoice.SelectedIndex = (int)preferences.Theme;
+            TocChoice.SelectedIndex = preferences.TocOnRight ? 1 : 0;
+            DiagramChoice.SelectedIndex = (int)preferences.Diagram;
+            LocalImagesOption.IsChecked = preferences.LocalImages;
+            WebImagesOption.IsChecked = preferences.WebImages;
+            AutoLoadOption.IsChecked = preferences.AutoLoadWeb;
+            StyleSettingsTitle.Text = Names[(int)preferences.Style] + " 설정";
+            var p = preferences.Current;
+            WidthSlider.Minimum = Typography.MinimumWidth;
+            WidthSlider.Maximum = Typography.MaximumWidth;
+            WidthSlider.Value = p.Width;
+            FullWidthOption.IsChecked = p.FullWidth;
+            FontChoice.SelectedIndex = Array.IndexOf(Fonts, p.Font);
+            SizeSlider.Value = p.Size;
+            LeadingSlider.Value = p.Leading;
+            GapSlider.Value = p.Gap;
+            MonoChoice.SelectedIndex = Array.IndexOf(Monos, p.Mono);
+            CodeSlider.Value = p.Code;
+            WrapOption.IsChecked = p.Wrap;
+            NumbersOption.IsChecked = p.Numbers;
+            UpdateOptionLabels();
+        }
+        finally { loadingOptions = false; }
+    }
+
+    private void UpdateOptionLabels()
+    {
+        WidthSlider.IsEnabled = FullWidthOption.IsChecked != true;
+        foreach (var slider in new[] { WidthSlider, SizeSlider, LeadingSlider, GapSlider, CodeSlider })
+            slider.Header = $"{AutomationProperties.GetName(slider)}    {Math.Round(slider.Value, 2):0.##}" +
+                (slider.StepFrequency < 1 ? "" : " px");
+    }
+
+    private void OptionChanged(object sender, object args)
+    {
+        if (loadingOptions) return;
+        UpdateOptionLabels();
+        if (ThemeChoice.SelectedIndex < 0 || TocChoice.SelectedIndex < 0 || DiagramChoice.SelectedIndex < 0 ||
+            FontChoice.SelectedIndex < 0 || MonoChoice.SelectedIndex < 0) return;
+        preferences.Theme = (ColorMode)ThemeChoice.SelectedIndex;
+        preferences.TocOnRight = TocChoice.SelectedIndex == 1;
+        preferences.Diagram = (DiagramMode)DiagramChoice.SelectedIndex;
+        preferences.LocalImages = LocalImagesOption.IsChecked == true;
+        preferences.WebImages = WebImagesOption.IsChecked == true;
+        preferences.AutoLoadWeb = AutoLoadOption.IsChecked == true;
+        preferences.Current = preferences.Current with
+        {
+            Width = (int)WidthSlider.Value, FullWidth = FullWidthOption.IsChecked == true,
+            Font = Fonts[FontChoice.SelectedIndex], Size = (int)SizeSlider.Value,
+            Leading = Math.Round(LeadingSlider.Value, 2), Gap = (int)GapSlider.Value,
+            Mono = Monos[MonoChoice.SelectedIndex], Code = (int)CodeSlider.Value,
+            Wrap = WrapOption.IsChecked == true, Numbers = NumbersOption.IsChecked == true
+        };
+        Changed();
+    }
+
+    private void ResetClicked(object sender, RoutedEventArgs args)
+    {
+        preferences.ResetCurrent();
+        Changed();
+        settings.Hide();
     }
 
     internal void ApplyPreferences()

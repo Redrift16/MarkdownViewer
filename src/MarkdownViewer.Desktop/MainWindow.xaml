@@ -15,35 +15,43 @@
             <KeyboardAccelerator Key="F5" Invoked="DocumentKey"/>
             <KeyboardAccelerator Key="Escape" Invoked="DocumentKey"/>
         </Grid.KeyboardAccelerators>
-        <Grid x:Name="ReaderTitleBar" Height="48" ColumnDefinitions="Auto,*,Auto,Auto"
-              Loaded="TitleBarLoaded">
-            <Image Source="ms-appx:///Assets/Square44x44Logo.png" Width="20" Height="20" Margin="12,0,6,0"
-                   AutomationProperties.Name="MarkdownViewer"/>
-            <TabView x:Name="Tabs" Grid.Column="1" CanTearOutTabs="True" CanReorderTabs="True"
+        <!-- The tab strip spans the whole title bar, like the WinUI Gallery TabView title bar sample:
+             the icon is its header and the drag region with the caption inset is its footer,
+             so its bottom border runs under both and the selected tab opens into the command bar. -->
+        <Grid x:Name="ReaderTitleBar" Loaded="TitleBarLoaded">
+            <TabView x:Name="Tabs" CanTearOutTabs="True" CanReorderTabs="True"
                      AutomationProperties.Name="문서 탭" AddTabButtonClick="AddClicked"
                      TabCloseRequested="TabCloseRequested" SelectionChanged="SelectionChanged"
                      TabTearOutWindowRequested="RequestWindow" TabTearOutRequested="TearOut"
                      ExternalTornOutTabsDropping="CheckDrop" ExternalTornOutTabsDropped="ReceiveTabs">
+                <TabView.TabStripHeader>
+                    <Image x:Name="TabIcon" Source="ms-appx:///Assets/Square44x44Logo.png" Width="20" Height="20"
+                           Margin="12,8,6,0" VerticalAlignment="Center" AutomationProperties.Name="MarkdownViewer"/>
+                </TabView.TabStripHeader>
                 <TabView.TabStripFooter>
                     <Grid x:Name="TabFiller" Background="Transparent"/>
                 </TabView.TabStripFooter>
             </TabView>
-            <TextBlock x:Name="SingleTitle" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                       Style="{ThemeResource CaptionTextBlockStyle}" Margin="6,0,12,0" IsHitTestVisible="False"/>
-            <StackPanel x:Name="TitleButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom"
-                        Spacing="2" Margin="0,0,6,0">
-                <Button x:Name="ExitFocus" Visibility="Collapsed" Width="34" Height="32" Padding="0"
-                        Click="ExitFocusClicked" Style="{StaticResource SubtleButtonStyle}"
-                        AutomationProperties.Name="집중 모드 종료" ToolTipService.ToolTip="집중 모드 종료 (Esc)">
-                    <FontIcon Glyph="&#xE73F;" FontSize="15"/>
-                </Button>
-                <Button x:Name="FocusMore" Visibility="Collapsed" Width="34" Height="32" Padding="0"
-                        Click="FocusMoreClicked" Style="{StaticResource SubtleButtonStyle}"
-                        AutomationProperties.Name="더보기" ToolTipService.ToolTip="더보기">
-                    <SymbolIcon Symbol="More"/>
-                </Button>
-            </StackPanel>
-            <Border x:Name="CaptionInset" Grid.Column="3" Width="138"/>
+            <Grid x:Name="SingleTitleBar" Height="40" ColumnDefinitions="Auto,*,Auto,Auto" Visibility="Collapsed">
+                <Image x:Name="SingleIcon" Source="ms-appx:///Assets/Square44x44Logo.png" Width="20" Height="20"
+                       Margin="12,0,6,0" AutomationProperties.Name="MarkdownViewer"/>
+                <TextBlock x:Name="SingleTitle" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Style="{ThemeResource CaptionTextBlockStyle}" Margin="6,0,12,0" IsHitTestVisible="False"/>
+                <StackPanel x:Name="TitleButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                            Spacing="2" Margin="0,0,6,0">
+                    <Button x:Name="ExitFocus" Visibility="Collapsed" Width="34" Height="32" Padding="0"
+                            Click="ExitFocusClicked" Style="{StaticResource SubtleButtonStyle}"
+                            AutomationProperties.Name="집중 모드 종료" ToolTipService.ToolTip="집중 모드 종료 (Esc)">
+                        <FontIcon Glyph="&#xE73F;" FontSize="15"/>
+                    </Button>
+                    <Button x:Name="FocusMore" Visibility="Collapsed" Width="34" Height="32" Padding="0"
+                            Click="FocusMoreClicked" Style="{StaticResource SubtleButtonStyle}"
+                            AutomationProperties.Name="더보기" ToolTipService.ToolTip="더보기">
+                        <SymbolIcon Symbol="More"/>
+                    </Button>
+                </StackPanel>
+                <Border x:Name="CaptionInset" Grid.Column="3"/>
+            </Grid>
         </Grid>
         <Grid x:Name="Documents" Grid.Row="1">
             <!-- TabView scopes its accelerators to the strip. The document host is a sibling. -->

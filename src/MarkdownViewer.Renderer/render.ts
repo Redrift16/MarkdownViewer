@@ -216,6 +216,36 @@ let queue = Promise.resolve()
 let registered = false
 let counter = 0
 
+// Colors are baked into the SVG, so each theme gets its own palette and a theme change redraws the diagrams.
+const palettes:Record<string,Record<string,string|boolean>> = {
+  light:{
+    primaryColor:'#e9f5f1',primaryBorderColor:'#53a48e',primaryTextColor:'#143c36',
+    lineColor:'#637680',secondaryColor:'#f1f4fa',tertiaryColor:'#f8fafa',edgeLabelBackground:'#ffffff'
+  },
+  ivory:{
+    background:'#fffcf4',primaryColor:'#f5ead3',primaryBorderColor:'#a8794a',primaryTextColor:'#3d2f22',
+    lineColor:'#7a6a58',secondaryColor:'#f1ebdd',tertiaryColor:'#fbf6ea',edgeLabelBackground:'#fffcf4',
+    textColor:'#3d352c',noteBkgColor:'#f6e7c1',noteTextColor:'#3d2f22'
+  },
+  dark:{
+    darkMode:true,background:'#20242b',primaryColor:'#1d3a35',primaryBorderColor:'#5fbfab',primaryTextColor:'#e3f3ef',
+    lineColor:'#9aa7b4',secondaryColor:'#2a3140',tertiaryColor:'#262b34',edgeLabelBackground:'#20242b',
+    textColor:'#e3e6ec',mainBkg:'#1d3a35',nodeBorder:'#5fbfab',clusterBkg:'#262b34',clusterBorder:'#3b4250',
+    titleColor:'#fafbff',actorBkg:'#1d3a35',actorBorder:'#5fbfab',actorTextColor:'#e3f3ef',actorLineColor:'#9aa7b4',
+    signalColor:'#c9d1dc',signalTextColor:'#e3e6ec',labelBoxBkgColor:'#262b34',labelTextColor:'#e3e6ec',
+    loopTextColor:'#e3e6ec',noteBkgColor:'#3a3524',noteTextColor:'#f1e7c9',noteBorderColor:'#8d7c4a',
+    activationBkgColor:'#2a3140',sequenceNumberColor:'#20242b',pie1:'#3e8f80',pie2:'#5b6fb0',pie3:'#a0703f',
+    pieTitleTextColor:'#fafbff',pieSectionTextColor:'#f4f7fb',pieLegendTextColor:'#e3e6ec',pieStrokeColor:'#20242b'
+  }
+}
+let diagramTheme = 'light'
+export function setDiagramTheme(theme:string) {
+  const next = theme in palettes ? theme : 'light'
+  const changed = next !== diagramTheme
+  diagramTheme = next
+  return changed
+}
+
 async function draw(source:string, orthogonal:boolean) {
   const {default:mermaid} = await import('mermaid')
   if (orthogonal && !registered) {
@@ -226,11 +256,7 @@ async function draw(source:string, orthogonal:boolean) {
     startOnLoad:false, securityLevel:'strict', theme:'base', suppressErrorRendering:true,
     layout:orthogonal ? 'elk' : 'dagre', htmlLabels:false,
     flowchart:{nodeSpacing:34,rankSpacing:36,padding:12,curve:orthogonal ? 'linear' : 'basis'},
-    themeVariables:{
-      fontFamily:'Malgun Gothic, sans-serif',fontSize:'15px',
-      primaryColor:'#e9f5f1',primaryBorderColor:'#53a48e',primaryTextColor:'#143c36',
-      lineColor:'#637680',secondaryColor:'#f1f4fa',tertiaryColor:'#f8fafa',edgeLabelBackground:'#ffffff'
-    }
+    themeVariables:{fontFamily:'Malgun Gothic, sans-serif',fontSize:'15px',...palettes[diagramTheme]}
   })
   const scratch = document.createElement('div')
   scratch.className = 'scratch'
@@ -240,6 +266,7 @@ async function draw(source:string, orthogonal:boolean) {
     const img = imageFrom(svg,'Mermaid 도식 · '+source.split(/\s/,1)[0],true,orthogonal)
     await img.decode()
     img.dataset.layout = orthogonal ? 'elk' : 'dagre'
+    img.dataset.theme = diagramTheme
     return img
   } finally { scratch.remove() }
 }
@@ -282,4 +309,10 @@ export function updateDiagram(figure:HTMLElement, mode:string, update:Change) {
 
 export async function renderDiagrams(reader:HTMLElement,update:Change,mode='Auto') {
   await Promise.all([...reader.querySelectorAll<HTMLElement>('.diagram')].map(box=>updateDiagram(box,mode,update)))
+}
+
+// Keep the layout each diagram was switched to on its own.
+export async function redrawDiagrams(reader:HTMLElement,update:Change,fallback:string) {
+  await Promise.all([...reader.querySelectorAll<HTMLElement>('.diagram')]
+    .map(box=>updateDiagram(box,box.dataset.mode ?? fallback,update)))
 }

@@ -168,6 +168,16 @@ try {
   await page.waitForSelector('#detail img[data-layout=elk]')
   assert.equal(await diagram.locator('select').inputValue(),'Orthogonal')
   await page.click('#closeDetail')
+  // A theme change redraws with that theme's colors and keeps the layout chosen for this diagram.
+  for (const [theme,fill] of [['dark','#1d3a35'],['ivory','#f5ead3'],['light','#e9f5f1']]) {
+    await send({kind:'state',id:'routing',state:{...state,theme}})
+    await page.waitForSelector(`#reader .diagram img[data-theme=${theme}]`)
+    const drawn = await diagram.locator('img').evaluate(img=>({layout:img.dataset.layout,
+      svg:decodeURIComponent(img.src.split(',')[1])}))
+    assert.equal(drawn.layout,'elk')
+    assert.ok(drawn.svg.toLowerCase().includes(fill),theme)
+    assert.equal(await diagram.locator('select').inputValue(),'Orthogonal')
+  }
   await open('images',[
     '<img src="https://example.org/item?id=1&amp;v=2" alt="원격" width="50%" title="안내" onerror="window.bad=true">',
     '![로컬](C:\\문서 폴더\\그림(1).png)',
@@ -311,5 +321,5 @@ try {
   assert.equal(await page.isVisible('#toc'),false)
   assert.equal((await last('tocVisibility')).visible,false)
   assert.deepEqual(errors,[])
-  console.log('Desktop renderer passed: 18 layouts, normal/focus left/right outline, themes, fonts, images, diagrams, search, keys, links, history, reload, code/table position, stale messages, empty and unsafe inputs')
+  console.log('Desktop renderer passed: 18 layouts, normal/focus left/right outline, themes, fonts, images, diagrams and their theme colors, search, keys, links, history, reload, code/table position, stale messages, empty and unsafe inputs')
 } finally { await browser.close() }

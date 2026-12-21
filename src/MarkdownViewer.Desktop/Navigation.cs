@@ -124,7 +124,8 @@ public sealed partial class DocumentView
         catch (Exception ex)
         {
             if (closing || version != request) return;
-            Failed("파일을 열 수 없습니다. 파일과 권한을 확인한 후 다시 열어 주세요. " + ex.Message);
+            Failed(ex is DocumentTooLargeException ? ex.Message :
+                "파일을 열 수 없습니다. 파일과 권한을 확인한 후 다시 열어 주세요. " + ex.Message);
         }
     }
 
@@ -134,6 +135,7 @@ public sealed partial class DocumentView
     // Only commit navigation once the renderer has a usable replacement for the visible page.
     private void Displayed(PageRequest page, Message message)
     {
+        watchdog.Stop();
         var same = SameFile(page.Document);
         if (current is not null)
         {
@@ -168,6 +170,7 @@ public sealed partial class DocumentView
 
     private void Failed(string error)
     {
+        watchdog.Stop();
         pending = null;
         opening = false;
         if (current is null)
@@ -227,7 +230,7 @@ public sealed partial class DocumentView
         {
             var document = await DocumentChanges.ReadStableAsync(previous, token);
             if (token.IsCancellationRequested || previous != current || closing) return;
-            if (Warning.Message == UpdateFailure) Warning.IsOpen = false;
+            if (Warning.Message == UpdateFailure || Warning.Message.StartsWith("문서가 너무 큽니다.")) Warning.IsOpen = false;
             if (document.Markdown == previous.Markdown) return;
             opening = true;
             pending = new(document, root, Navigation.Automatic);
@@ -236,7 +239,8 @@ public sealed partial class DocumentView
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            if (!token.IsCancellationRequested && previous == current) Warn(UpdateFailure);
+            if (!token.IsCancellationRequested && previous == current)
+                Warn(ex is DocumentTooLargeException ? ex.Message + " 기존 화면을 유지합니다." : UpdateFailure);
         }
     }
 
