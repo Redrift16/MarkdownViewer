@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>달빛 서재 · 앱</title>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#101839" flood-opacity=".18"/>
+    </filter>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop offset="0" stop-color="#172657"/>
+      <stop offset="0.6" stop-color="#442f97"/>
+      <stop offset="1" stop-color="#9457e4"/>
+    </linearGradient>
+    <linearGradient id="moon" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffbd6"/>
+      <stop offset="0.5" stop-color="#ffd562"/>
+      <stop offset="1" stop-color="#ffaa37"/>
+    </linearGradient>
+    <linearGradient id="violet" x2="0" y2="1">
+      <stop offset="0" stop-color="#b8aeff"/>
+      <stop offset="0.55" stop-color="#7954ed"/>
+      <stop offset="1" stop-color="#4333b7"/>
+    </linearGradient>
+    <linearGradient id="lit" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="0.58" stop-color="#e7deff"/>
+      <stop offset="1" stop-color="#b2a0ff"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="1" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f3ff"/>
+      <stop offset="1" stop-color="#b69aff"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <circle cx="64" cy="61" r="53" fill="url(#night)" stroke="#7564c4" stroke-width="1.4"/>
+    <path d="M70 22A23 23 0 1 0 86 54A23 23 0 0 1 70 22Z" fill="url(#moon)"/>
+    <path transform="translate(86 34) scale(0.9)" d="M0-9Q1-1 8 0Q1 1 0 9Q-1 1-8 0Q-1-1 0-9" fill="#fff9cd"/>
+    <path transform="translate(32 48) scale(0.65)" d="M0-9Q1-1 8 0Q1 1 0 9Q-1 1-8 0Q-1-1 0-9" fill="#fff9cd"/>
+    <path d="M37 32h.1M95 60h.1M102 49h.1M64 72h.1" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M7 83Q32 76 64 94Q93 76 121 83L115 108Q90 105 71 117Q64 122 57 117Q38 105 13 108Z" fill="url(#violet)"/>
+    <path d="M11 76Q39 75 64 94Q88 75 117 76L111 99Q84 100 64 114Q42 100 17 99Z" fill="#d8caff"/>
+    <path d="M17 66Q45 67 64 88Q83 67 111 66L106 92Q82 94 64 112Q44 94 22 92Z" fill="url(#lit)"/>
+    <path d="M64 88Q83 67 111 66L106 92Q82 94 64 112Z" fill="url(#shade)"/>
+  </g>
+</svg>

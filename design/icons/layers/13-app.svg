@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>모노 잉크 · 앱</title>
+  <defs>
+    <linearGradient id="matte" x2="0" y2="1">
+      <stop offset="0" stop-color="#25262a"/>
+      <stop offset="1" stop-color="#0e0e11"/>
+    </linearGradient>
+  </defs>
+  <rect x="7" y="10" width="83" height="74" rx="15" fill="#131316" stroke="#f8f7f4" stroke-width="2.4"/>
+  <rect x="22" y="27" width="84" height="73" rx="15" fill="#131316" stroke="#f8f7f4" stroke-width="4.5" stroke-linejoin="round"/>
+  <rect x="37" y="44" width="84" height="73" rx="15" fill="url(#matte)" stroke="#f8f7f4" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M55 65H83M55 81H103M55 97H91" fill="none" stroke="#ffffff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

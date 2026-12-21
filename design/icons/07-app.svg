@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>독서 안경 · 앱</title>
+  <style>
+    @media (max-width: 32px) {
+      path[fill="url(#frame)"] { stroke: #bac6d6; stroke-width: 4 }
+    }
+  </style>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#101839" flood-opacity=".18"/>
+    </filter>
+    <linearGradient id="amber" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffcb41"/>
+      <stop offset="0.5" stop-color="#fc7535"/>
+      <stop offset="1" stop-color="#ed400b"/>
+    </linearGradient>
+    <linearGradient id="frame" x2="0" y2="1">
+      <stop offset="0" stop-color="#34384c"/>
+      <stop offset="0.5" stop-color="#152039"/>
+      <stop offset="1" stop-color="#070d21"/>
+    </linearGradient>
+    <linearGradient id="lens" x2="1" y2="1">
+      <stop offset="0" stop-color="#fcffff"/>
+      <stop offset="0.62" stop-color="#9aebee"/>
+      <stop offset="1" stop-color="#4f8bde"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <g transform="translate(0 4) rotate(-6 64 64)"><path d="M10 55L22 31Q24 26 31 26H41M118 55L106 31Q104 26 97 26H87" stroke="url(#amber)" stroke-width="10" stroke-linecap="round" fill="none"/>
+    <path d="M5 51Q7 45 15 45H41Q55 45 60 56Q64 54 68 56Q73 45 87 45H113Q121 45 123 51L121 59L118 62L116 78C112 102 76 103 70 80L67 68Q64 66 61 68L58 80C52 103 16 102 12 78L10 62L7 59Z" stroke="#778493" stroke-width="1.6" fill="url(#frame)"/>
+    <path d="M22 56Q20 56 20 61L22 76C24 90 45 89 48 76L50 65Q52 56 41 56ZM106 56Q108 56 108 61L106 76C104 90 83 89 80 76L78 65Q76 56 87 56Z" fill="url(#lens)"/>
+    <path d="M21 66L31 56H39L23 78Q21 73 21 66M80 64L88 56H96L82 76Z" fill="white" opacity=".84"/>
+    <path d="M12 53H14M114 53H116" stroke="#ffd17a" stroke-width="3.5" stroke-linecap="round"/></g>
+  </g>
+</svg>

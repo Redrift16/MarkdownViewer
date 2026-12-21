@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>플루언트 블루 · Markdown 문서</title>
+  <style>
+    @media (max-width: 32px) {
+      .sheet { stroke: #487eca; stroke-width: 4.5 }
+    }
+  </style>
+  <defs>
+    <filter id="base" color-interpolation-filters="sRGB" x="-40%" y="-60%" width="180%" height="230%">
+      <feDropShadow dx="0" dy="1.7" stdDeviation="1.65" flood-color="#101334" flood-opacity="0.18"/>
+    </filter>
+    <linearGradient id="paper" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.57" stop-color="#f7faff"/>
+      <stop offset="1" stop-color="#cfe6ff"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#60f7f1"/>
+      <stop offset="0.5" stop-color="#00aaf6"/>
+      <stop offset="1" stop-color="#0658ec"/>
+    </linearGradient>
+    <filter id="ambient" color-interpolation-filters="sRGB" x="-40%" y="-60%" width="180%" height="230%">
+      <feDropShadow dx="-1" dy="3" stdDeviation="4" flood-color="#002b9c" flood-opacity="0.28"/>
+    </filter>
+    <linearGradient id="face" x2="1" y2="1">
+      <stop offset="0" stop-color="#16bcff"/>
+      <stop offset="0.32" stop-color="#1278ff"/>
+      <stop offset="0.66" stop-color="#1746f6"/>
+      <stop offset="1" stop-color="#3215c4"/>
+    </linearGradient>
+    <radialGradient id="wave" cx="0.12" cy="0.92" r="0.89">
+      <stop offset="0" stop-color="#00f4ff"/>
+      <stop offset="0.43" stop-color="#00bdff"/>
+      <stop offset="0.8" stop-color="#1357ff"/>
+      <stop offset="1" stop-color="#1628d2"/>
+    </radialGradient>
+    <linearGradient id="sheen" x2="1" y2="1">
+      <stop offset="0" stop-color="#b6ffff" stop-opacity=".65"/>
+      <stop offset="0.3" stop-color="#58e0ff" stop-opacity=".22"/>
+      <stop offset="0.8" stop-color="#5c7eff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="border" x2="1" y2="1">
+      <stop offset="0" stop-color="#b6faff" stop-opacity=".85"/>
+      <stop offset="0.38" stop-color="#3bcdff" stop-opacity=".42"/>
+      <stop offset="0.67" stop-color="#2c55ff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#9783ff" stop-opacity=".6"/>
+    </linearGradient>
+    <clipPath id="crop"><rect x="32" y="51" width="88" height="46" rx="9" fill="#fff"/></clipPath>
+  </defs>
+  <g filter="url(#base)">
+    <g transform="translate(-6)">
+      <path d="M30 8H80L108 36V110Q108 120 98 120H30Q20 120 20 110V18Q20 8 30 8Z" fill="url(#paper)" stroke="#b6d3f1" stroke-width="1.5" stroke-linejoin="round" class="sheet"/>
+      <path d="M79 9L107 37V47L83 38Q77 36 77 29V9Z" fill="#26365f" opacity="0.15"/>
+      <path d="M79.5 8L108 36H89Q79.5 36 79.5 26.5Z" fill="url(#fold)"/>
+    </g>
+    <path d="M30 30H54M30 43H66M30 106H63" fill="none" stroke="#87a9d6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    <g filter="url(#ambient)">
+      <rect x="32" y="51" width="88" height="46" rx="9" fill="url(#face)"/>
+      <g clip-path="url(#crop)">
+        <path d="M27 88C69 88 83 54 122 53V102H27Z" fill="url(#wave)"/>
+        <path d="M25 90Q58 91 78 74T127 53V102H26Z" fill="url(#sheen)"/>
+        <path d="M56 102C96 90 93 69 127 65V101Z" fill="url(#face)" opacity=".73"/>
+      </g>
+      <rect x="32.7" y="51.7" width="86.6" height="44.6" rx="8.3" fill="none" stroke="url(#border)" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M0 32V0H9L18 14L27 0H36V32H27V14L18 27L9 14V32ZM49 0H59V16H68L54 32L40 16H49Z" fill="#fff" transform="translate(44 59) scale(0.94)"/>
+    </g>
+  </g>
+</svg>

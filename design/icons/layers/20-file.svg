@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>야간 조명 · Markdown 문서</title>
+  <style>
+    @media (max-width: 32px) {
+      .sheet { stroke: #608fee; stroke-width: 4.5 }
+      .light { filter: none }
+    }
+  </style>
+  <defs>
+    <filter id="base" color-interpolation-filters="sRGB" x="-40%" y="-60%" width="180%" height="230%">
+      <feDropShadow dx="0" dy="1.7" stdDeviation="1.65" flood-color="#101334" flood-opacity="0.18"/>
+    </filter>
+    <linearGradient id="fold" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#39f8fe"/>
+      <stop offset="0.68" stop-color="#1f69ee"/>
+      <stop offset="1" stop-color="#102b8c"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="1" y2="1">
+      <stop offset="0" stop-color="#8bbfff"/>
+      <stop offset="0.23" stop-color="#40ecff"/>
+      <stop offset="0.52" stop-color="#2786ec"/>
+      <stop offset="0.78" stop-color="#5951fe"/>
+      <stop offset="1" stop-color="#a990ef"/>
+    </linearGradient>
+    <linearGradient id="carbon" x2="1" y2="1">
+      <stop offset="0" stop-color="#27314a"/>
+      <stop offset="0.4" stop-color="#111725"/>
+      <stop offset="0.78" stop-color="#0d111c"/>
+      <stop offset="1" stop-color="#181b2c"/>
+    </linearGradient>
+    <linearGradient id="light" x1=".25" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#a2ffff"/>
+      <stop offset="0.4" stop-color="#32f5f0"/>
+      <stop offset="0.69" stop-color="#46bcff"/>
+      <stop offset="1" stop-color="#827aff"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.44" cy="0.58" r="0.7">
+      <stop offset="0" stop-color="#1382e7" stop-opacity=".42"/>
+      <stop offset="0.6" stop-color="#1642c7" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#0d111b" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" color-interpolation-filters="sRGB" x="-40%" y="-60%" width="180%" height="230%">
+      <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#07bdff" flood-opacity="0.75"/>
+    </filter>
+  </defs>
+  <g filter="url(#base)">
+    <g transform="translate(-6)">
+      <path d="M30 8H80L108 36V110Q108 120 98 120H30Q20 120 20 110V18Q20 8 30 8Z" fill="url(#carbon)" stroke="url(#rim)" stroke-width="1.7" stroke-linejoin="round" class="sheet"/>
+      <path d="M79 9L107 37V47L83 38Q77 36 77 29V9Z" fill="#021025" opacity="0.45"/>
+      <path d="M79.5 8L108 36H89Q79.5 36 79.5 26.5Z" fill="url(#fold)"/>
+    </g>
+    <path d="M30 30H54M30 43H66M30 106H63" fill="none" stroke="#7097bd" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="32" y="51" width="88" height="46" rx="9" fill="url(#carbon)" stroke="url(#rim)" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="32" y="51" width="88" height="46" rx="9" fill="url(#halo)"/>
+    <path d="M0 32V0H9L18 14L27 0H36V32H27V14L18 27L9 14V32ZM49 0H59V16H68L54 32L40 16H49Z" fill="url(#light)" transform="translate(44 59) scale(0.94)" filter="url(#glow)" class="light"/>
+  </g>
+</svg>

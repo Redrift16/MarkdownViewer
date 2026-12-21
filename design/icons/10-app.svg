@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>책 읽는 여우 · 앱</title>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#101839" flood-opacity=".18"/>
+    </filter>
+    <linearGradient id="fur" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffce47"/>
+      <stop offset="0.47" stop-color="#ff8624"/>
+      <stop offset="1" stop-color="#f64a14"/>
+    </linearGradient>
+    <linearGradient id="sides" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff882a"/>
+      <stop offset="0.68" stop-color="#ed360e"/>
+      <stop offset="1" stop-color="#be2d14"/>
+    </linearGradient>
+    <linearGradient id="chest" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffdf7"/>
+      <stop offset="1" stop-color="#ffe2b1"/>
+    </linearGradient>
+    <linearGradient id="ear" x2="0" y2="1">
+      <stop offset="0" stop-color="#592039"/>
+      <stop offset="1" stop-color="#280f26"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M15 73L8 15Q7 7 15 11L56 34L72 34L113 11Q121 7 120 15L113 73Z" fill="url(#sides)"/>
+    <path d="M23 56L17 23L43 39ZM105 56L111 23L85 39Z" fill="url(#ear)"/>
+    <path d="M5 78L29 39L64 28L99 39L123 78L64 117Z" fill="url(#fur)"/>
+    <path d="M5 78L29 39L60 99ZM123 78L99 39L68 99Z" fill="url(#sides)"/>
+    <path d="M5 78L41 70L64 100L87 70L123 78L64 117Z" fill="url(#chest)"/>
+    <path d="M5 78L64 101L64 117Z" fill="#f7c692"/>
+    <path d="M123 78L64 101L64 117Z" fill="#ffe4bc"/>
+    <g fill="#271933">
+    <ellipse cx="40" cy="70" rx="6.3" ry="8"/>
+    <ellipse cx="88" cy="70" rx="6.3" ry="8"/>
+    <path d="M56 93Q53 88 60 88H68Q75 88 72 93L67 100Q64 104 61 100Z"/>
+    </g>
+  </g>
+</svg>

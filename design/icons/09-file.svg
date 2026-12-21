@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>인용 한마디 · Markdown 문서</title>
+  <style>
+    @media (max-width: 32px) {
+      path[fill="url(#page)"] { stroke: #bd3a63; stroke-width: 5; stroke-linejoin: round }
+    }
+  </style>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#101839" flood-opacity=".18"/>
+    </filter>
+    <linearGradient id="page" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffdfb"/>
+      <stop offset="0.5" stop-color="#fff1f5"/>
+      <stop offset="1" stop-color="#ffc2d5"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="1" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff7e80"/>
+      <stop offset="1" stop-color="#e71356"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="1" y2="1">
+      <stop offset="0" stop-color="#fc536a"/>
+      <stop offset="1" stop-color="#cb0357"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M30 8H80L108 36V110Q108 120 98 120H30Q20 120 20 110V18Q20 8 30 8Z" fill="url(#page)" stroke="#e69aaf" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M79 9L107 37V47L83 38Q77 36 77 29V9Z" fill="#455675" opacity=".14"/>
+    <path d="M79.5 8L108 36H89Q79.5 36 79.5 26.5Z" fill="url(#fold)"/>
+    <g color="#eb2757" transform="translate(33 24) scale(.52)"><path fill="currentColor" d="M1 0H30V19Q30 49 3 53L0 42Q14 38 14 28H1ZM39 0H68V19Q68 49 41 53L38 42Q52 38 52 28H39Z"/></g>
+    <path d="M35 61H92M35 73H72" stroke="#f490a9" stroke-width="5" stroke-linecap="round"/>
+    <path fill="#b0094a" fill-rule="evenodd" transform="translate(34 83) scale(0.89)" d="M0 30V0H8L16 13L24 0H32V30H24V13L16 25L8 13V30ZM38 0H51C71 0 71 30 51 30H38ZM46 7V23H50C60 23 60 7 50 7Z"/>
+  </g>
+</svg>

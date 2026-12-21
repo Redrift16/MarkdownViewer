@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>플루언트 블루 · 앱</title>
+  <defs>
+    <filter id="base" color-interpolation-filters="sRGB" x="-40%" y="-60%" width="180%" height="230%">
+      <feDropShadow dx="0" dy="1.7" stdDeviation="1.65" flood-color="#101334" flood-opacity="0.18"/>
+    </filter>
+    <linearGradient id="back" x2="1" y2="1">
+      <stop offset="0" stop-color="#85fff6"/>
+      <stop offset="0.36" stop-color="#06d7e8"/>
+      <stop offset="0.82" stop-color="#0074dd"/>
+      <stop offset="1" stop-color="#0941a7"/>
+    </linearGradient>
+    <radialGradient id="mid" cx="0.85" cy="0.12" r="1">
+      <stop offset="0" stop-color="#54deff"/>
+      <stop offset="0.4" stop-color="#169fff"/>
+      <stop offset="0.72" stop-color="#0059f9"/>
+      <stop offset="1" stop-color="#1133cd"/>
+    </radialGradient>
+    <filter id="ambient" color-interpolation-filters="sRGB" x="-40%" y="-60%" width="180%" height="230%">
+      <feDropShadow dx="-1" dy="3" stdDeviation="4" flood-color="#002b9c" flood-opacity="0.28"/>
+    </filter>
+    <linearGradient id="face" x2="1" y2="1">
+      <stop offset="0" stop-color="#16bcff"/>
+      <stop offset="0.32" stop-color="#1278ff"/>
+      <stop offset="0.66" stop-color="#1746f6"/>
+      <stop offset="1" stop-color="#3215c4"/>
+    </linearGradient>
+    <radialGradient id="wave" cx="0.12" cy="0.92" r="0.89">
+      <stop offset="0" stop-color="#00f4ff"/>
+      <stop offset="0.43" stop-color="#00bdff"/>
+      <stop offset="0.8" stop-color="#1357ff"/>
+      <stop offset="1" stop-color="#1628d2"/>
+    </radialGradient>
+    <linearGradient id="sheen" x2="1" y2="1">
+      <stop offset="0" stop-color="#b6ffff" stop-opacity=".65"/>
+      <stop offset="0.3" stop-color="#58e0ff" stop-opacity=".22"/>
+      <stop offset="0.8" stop-color="#5c7eff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="border" x2="1" y2="1">
+      <stop offset="0" stop-color="#b6faff" stop-opacity=".85"/>
+      <stop offset="0.38" stop-color="#3bcdff" stop-opacity=".42"/>
+      <stop offset="0.67" stop-color="#2c55ff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#9783ff" stop-opacity=".6"/>
+    </linearGradient>
+    <clipPath id="crop"><rect x="37" y="44" width="84" height="73" rx="15" fill="#fff"/></clipPath>
+  </defs>
+  <g filter="url(#base)">
+    <rect x="7" y="10" width="83" height="74" rx="15" fill="url(#back)"/>
+    <rect x="22" y="27" width="84" height="73" rx="15" fill="url(#mid)" filter="url(#ambient)"/>
+    <g filter="url(#ambient)">
+      <rect x="37" y="44" width="84" height="73" rx="15" fill="url(#face)"/>
+      <g clip-path="url(#crop)">
+        <path d="M32 102C81 101 79 56 128 47V122H32Z" fill="url(#wave)"/>
+        <path d="M34 103C87 103 83 52 127 48V128H34Z" fill="url(#sheen)"/>
+        <path d="M60 124C95 108 102 73 130 65V127H60Z" fill="url(#face)" opacity=".73"/>
+      </g>
+      <rect x="37.7" y="44.7" width="82.6" height="71.6" rx="14.3" fill="none" stroke="url(#border)" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M55 65H83M55 81H103M55 97H91" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

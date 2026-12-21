@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>달빛 서재 · Markdown 문서</title>
+  <style>
+    @media (max-width: 32px) {
+      path[fill="url(#page)"] { stroke: #ae92ed; stroke-width: 5; stroke-linejoin: round }
+    }
+  </style>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#101839" flood-opacity=".18"/>
+    </filter>
+    <linearGradient id="page" x2="1" y2="1">
+      <stop offset="0" stop-color="#302560"/>
+      <stop offset="0.53" stop-color="#32236e"/>
+      <stop offset="1" stop-color="#6f4bd4"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="1" x2="0" y2="1">
+      <stop offset="0" stop-color="#d1beff"/>
+      <stop offset="1" stop-color="#9272f2"/>
+    </linearGradient>
+    <linearGradient id="moon" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffed1"/>
+      <stop offset="1" stop-color="#ffc550"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M30 8H80L108 36V110Q108 120 98 120H30Q20 120 20 110V18Q20 8 30 8Z" fill="url(#page)" stroke="#9781d9" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M79 9L107 37V47L83 38Q77 36 77 29V9Z" fill="#171341" opacity=".14"/>
+    <path d="M79.5 8L108 36H89Q79.5 36 79.5 26.5Z" fill="url(#fold)"/>
+    <path d="M55 23A16 16 0 1 0 66 45A16 16 0 0 1 55 23Z" fill="url(#moon)"/>
+    <path transform="translate(65 30) scale(0.63)" d="M0-9Q1-1 8 0Q1 1 0 9Q-1 1-8 0Q-1-1 0-9" fill="#fff9cd"/>
+    <path transform="translate(84 50) scale(0.6)" d="M0-9Q1-1 8 0Q1 1 0 9Q-1 1-8 0Q-1-1 0-9" fill="#fff9cd"/>
+    <path fill="#fffdf9" fill-rule="evenodd" transform="translate(32 63) scale(0.97)" d="M0 30V0H8L16 13L24 0H32V30H24V13L16 25L8 13V30ZM38 0H51C71 0 71 30 51 30H38ZM46 7V23H50C60 23 60 7 50 7Z"/>
+    <path d="M35 104H77" stroke="#b5a1ff" stroke-width="5.5" stroke-linecap="round"/>
+  </g>
+</svg>

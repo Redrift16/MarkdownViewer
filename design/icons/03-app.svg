@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>읽는 눈 · 앱</title>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#101839" flood-opacity=".18"/>
+    </filter>
+    <linearGradient id="iris" x2="0" y2="1">
+      <stop offset="0" stop-color="#21e5cf"/>
+      <stop offset="0.52" stop-color="#05a6aa"/>
+      <stop offset="1" stop-color="#0456a8"/>
+    </linearGradient>
+    <linearGradient id="lid" x2="1" y2="0">
+      <stop offset="0" stop-color="#48efd6"/>
+      <stop offset="0.39" stop-color="#09bcb8"/>
+      <stop offset="1" stop-color="#1376d1"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop offset="0" stop-color="#19d3c3"/>
+      <stop offset="0.5" stop-color="#008eaa"/>
+      <stop offset="1" stop-color="#0b47a1"/>
+    </linearGradient>
+    <linearGradient id="white" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbf5fc"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M7 61Q64 -9 121 61Q64 137 7 61" fill="url(#white)"/>
+    <circle cx="64" cy="60" r="28" fill="url(#iris)"/>
+    <circle cx="64" cy="60" r="15" fill="#092956"/>
+    <circle cx="73" cy="49" r="6.5" fill="white"/>
+    <path d="M6 62Q3 60 7 55C34 11 93 9 122 55Q125 60 121 62Q119 63 115 60C81 28 47 26 13 60Q9 64 6 62Z" fill="url(#lid)"/>
+    <path d="M6 69C22 70 49 81 64 96C81 81 101 72 122 69L114 91C96 91 78 99 64 111C48 99 31 91 14 91Z" fill="url(#water)"/>
+    <path d="M64 96C81 81 101 72 122 69L114 91C96 91 78 99 64 111Z" fill="url(#lid)"/>
+  </g>
+</svg>

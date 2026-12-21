@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>한 줄 강조 · Markdown 문서</title>
+  <style>
+    @media (max-width: 32px) {
+      path[fill="url(#page)"] { stroke: #566579; stroke-width: 5; stroke-linejoin: round }
+    }
+  </style>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#101839" flood-opacity=".18"/>
+    </filter>
+    <linearGradient id="page" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#fafcfb"/>
+      <stop offset="1" stop-color="#dde4e8"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="1" x2="0" y2="1">
+      <stop offset="0" stop-color="#edf1f4"/>
+      <stop offset="1" stop-color="#afbac7"/>
+    </linearGradient>
+    <linearGradient id="mark" x2="1" y2="1">
+      <stop offset="0" stop-color="#e7ff49"/>
+      <stop offset="1" stop-color="#b2ef00"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M30 8H80L108 36V110Q108 120 98 120H30Q20 120 20 110V18Q20 8 30 8Z" fill="url(#page)" stroke="#a6b1bb" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M79 9L107 37V47L83 38Q77 36 77 29V9Z" fill="#455675" opacity=".14"/>
+    <path d="M79.5 8L108 36H89Q79.5 36 79.5 26.5Z" fill="url(#fold)"/>
+    <path d="M36 32H57M36 46H73M36 102H70" fill="none" stroke="#6b7886" stroke-width="5.5" stroke-linecap="round"/>
+    <g transform="rotate(-6 64 74)">
+    <path d="M19 55H116L108 94H10Z" fill="url(#mark)"/>
+    <path transform="translate(32 57) scale(1.02)" fill="#172434" fill-rule="evenodd" d="M0 31V9H7V12Q14 5 20 12C25 6 36 7 36 17V31H29V19C29 12 21.5 14 21.5 19V31H14.5V19C14.5 12 7 14 7 19V31ZM56 0H63V31H56V28C50 35 39 31 39 20C39 9 50 5 56 11ZM51 14.5C45 14.5 45 25.5 51 25.5C58 25.5 58 14.5 51 14.5Z"/>
+    </g>
+  </g>
+</svg>

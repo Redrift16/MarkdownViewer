@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>팝 라인 · Markdown 문서</title>
+  <style>
+    @media (max-width: 32px) {
+      .sheet { stroke: #10121a; stroke-width: 4.5 }
+    }
+  </style>
+  <defs>
+    <filter id="block" color-interpolation-filters="sRGB" x="-40%" y="-60%" width="180%" height="230%">
+      <feDropShadow dx="2.5" dy="3" stdDeviation="0" flood-color="#141723" flood-opacity="1"/>
+    </filter>
+  </defs>
+  <g transform="translate(-6)">
+    <path d="M30 8H80L108 36V110Q108 120 98 120H30Q20 120 20 110V18Q20 8 30 8Z" fill="#fffcf4" stroke="#161724" stroke-width="3.6" stroke-linejoin="round" class="sheet"/>
+    <path d="M79.5 8L108 36H89Q79.5 36 79.5 26.5Z" fill="#6355f7" stroke="#161724" stroke-width="3.6" stroke-linejoin="round"/>
+  </g>
+  <path d="M30 30H54M30 43H66M30 106H63" fill="none" stroke="#161724" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="32" y="51" width="88" height="46" rx="9" fill="#d0fe2b" stroke="#141723" stroke-width="3.6" stroke-linejoin="round" filter="url(#block)"/>
+  <path d="M0 32V0H9L18 14L27 0H36V32H27V14L18 27L9 14V32ZM49 0H59V16H68L54 32L40 16H49Z" fill="#141723" transform="translate(44 59) scale(0.94)"/>
+</svg>

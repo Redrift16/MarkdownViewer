@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아이콘 시안 · MarkdownViewer</title>
+  <link rel="stylesheet" href="gallery.css">
+  <script defer src="gallery.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M20.4 5.5C17.6 2.7 13.9 3.9 12 6.7C10.1 3.9 6.4 2.7 3.6 5.5S1.6 12 4.5 14.8L12 21L19.5 14.8C22.4 12 23.2 8.3 20.4 5.5Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.5 6.5M17.5 17.5L19 19M19 5L17.5 6.5M6.5 17.5L5 19"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14.2A9.2 9.2 0 0 1 9.8 3.2A9 9 0 1 0 20.8 14.2Z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M9 5L16 12L9 19"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5L19 19M5 19L19 5"/></symbol>
+    <symbol id="pair" viewBox="0 0 24 24"><rect x="2" y="5" width="8" height="14" rx="2"/><rect x="14" y="5" width="8" height="14" rx="2"/></symbol>
+    <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21H16M12 18V21"/></symbol>
+  </svg>
+  <main>
+    <header>
+      <div>
+        <div class="brand">MarkdownViewer</div>
+        <h1 id="title">겹친 창의 열 가지 스타일</h1>
+      </div>
+      <div class="switch" role="group" aria-label="배경">
+        <button id="light" aria-pressed="true"><svg><use href="#sun"/></svg>밝게</button>
+        <button id="dark" aria-pressed="false"><svg><use href="#moon"/></svg>어둡게</button>
+      </div>
+    </header>
+    <p class="intro" id="intro">왼쪽은 앱, 오른쪽은 탐색기의 Markdown 파일입니다. 세트를 누르면 원본 06번과 비교할 수 있습니다.</p>
+    <nav aria-label="시안 비교">
+      <div class="tabs" role="group" aria-label="표시할 세트">
+        <button id="layers" aria-pressed="true">06번 변형 <span>10</span></button>
+        <button id="all" aria-pressed="false">첫 시안 <span>10</span></button>
+        <button id="shortlist" aria-pressed="false"><svg><use href="#heart"/></svg>후보 <span id="count">0</span></button>
+      </div>
+      <div class="switch" role="group" aria-label="보기 방식">
+        <button id="pairs" aria-pressed="true"><svg><use href="#pair"/></svg>나란히</button>
+        <button id="examples" aria-pressed="false"><svg><use href="#screen"/></svg>사용 예시</button>
+      </div>
+    </nav>
+    <section id="grid" aria-label="아이콘 세트"></section>
+    <p id="empty" hidden>마음에 드는 세트의 하트를 누르면 여기에 모입니다. <button id="showAll">시안 보기</button></p>
+    <p class="note">사용 예시는 작업 표시줄 24px, 탐색기 96px로 그렸습니다. 실제 크기는 Windows 배율과 탐색기 보기 설정에 따라 달라집니다.</p>
+  </main>
+  <dialog aria-labelledby="name">
+    <div class="detail">
+      <div class="row">
+        <h2 id="name" aria-live="polite"></h2>
+        <button id="swap" class="icon"></button>
+        <button id="pick" class="icon"><svg><use href="#heart"/></svg></button>
+        <button id="dismiss" class="icon" aria-label="닫기"><svg><use href="#close"/></svg></button>
+      </div>
+      <div id="preview">
+        <div id="original" class="pair"></div>
+        <div id="large" class="pair"></div>
+      </div>
+      <button id="compare" aria-pressed="false">원본 06번과 비교</button>
+      <p id="idea"></p>
+      <div id="sizes"></div>
+      <div class="row pager">
+        <button id="prev"><svg><use href="#arrow"/></svg>이전</button>
+        <span id="position"></span>
+        <button id="next">다음<svg><use href="#arrow"/></svg></button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

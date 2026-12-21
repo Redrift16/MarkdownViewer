@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>붉은 책갈피 · 앱</title>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#101839" flood-opacity=".18"/>
+    </filter>
+    <linearGradient id="roll" x2="0" y2="1">
+      <stop offset="0" stop-color="#af1129"/>
+      <stop offset="1" stop-color="#830e25"/>
+    </linearGradient>
+    <linearGradient id="cloth" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff9972"/>
+      <stop offset="0.27" stop-color="#fa4940"/>
+      <stop offset="0.72" stop-color="#e32335"/>
+      <stop offset="1" stop-color="#b30d2b"/>
+    </linearGradient>
+    <linearGradient id="shine" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffccc2"/>
+      <stop offset="0.45" stop-color="#ff7353"/>
+      <stop offset="1" stop-color="#f42d36"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffc4"/>
+      <stop offset="0.5" stop-color="#ffd585"/>
+      <stop offset="1" stop-color="#c17a28"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <g transform="translate(6) rotate(9 64 64)">
+    <path d="M32 25Q32 11 46 11H93Q107 11 107 25V36H66V25Z" fill="url(#roll)"/>
+    <path d="M25 28Q25 11 42 11H93Q83 12 83 26V114Q83 120 78 117L54 99L30 117Q25 120 25 114Z" fill="url(#cloth)"/>
+    <path d="M25 28Q25 11 42 11H93Q83 12 83 26V32H25Z" fill="url(#shine)"/>
+    <path d="M31 27V108L54 91L77 108V26" stroke="#ffca86" opacity=".75" stroke-width="1.7" fill="none"/>
+    <path d="M54 32Q56 49 68 52Q56 54 54 72Q52 54 40 52Q52 49 54 32Z" fill="url(#gold)"/>
+    </g>
+  </g>
+</svg>
