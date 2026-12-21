@@ -44,7 +44,37 @@ public sealed class LocalDocument
     private static FileStream OpenRead(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.Asynchronous);
 
-    public string ResolveImage(string target) => ResolveRelative(target, null);
+    public string ResolveImage(string target)
+    {
+        if (string.IsNullOrWhiteSpace(target) || target.Length > 4096) throw new InvalidDataException();
+        if (target.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Uri.TryCreate(target, UriKind.Absolute, out var uri) || !uri.IsFile || uri.Host != "")
+                throw new InvalidDataException();
+            target = uri.LocalPath;
+        }
+        else target = Uri.UnescapeDataString(target.Split('?')[0]);
+        if (target.StartsWith(@"\\") || target.StartsWith("//") ||
+            Path.IsPathRooted(target) && !Path.IsPathFullyQualified(target)) throw new InvalidDataException();
+        return ValidateImagePath(Path.GetFullPath(target, Folder));
+    }
+
+    private static string ValidateImagePath(string path)
+    {
+        if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path.AsSpan(2).Contains(':') ||
+            new DriveInfo(path[..3]).DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.CDRom))
+            throw new InvalidDataException("로컬 이미지 접근 차단");
+        var current = path[..3];
+        foreach (var part in path[3..].Split('\\'))
+        {
+            if (part.EndsWith('.') || part.EndsWith(' ') || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                throw new InvalidDataException();
+            current = Path.Combine(current, part);
+            if (File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException("로컬 이미지 접근 차단");
+        }
+        return path;
+    }
 
     // A linked page may return to its parent within the folder the user originally opened.
     public (string Path, string? Fragment) ResolveLink(string target, string root)
@@ -84,12 +114,12 @@ public sealed class LocalDocument
         {
             ".png" => "image/png", ".gif" => "image/gif", ".jpg" or ".jpeg" => "image/jpeg",
             ".webp" => "image/webp", ".bmp" => "image/bmp", ".svg" => "image/svg+xml",
-            _ => throw new InvalidDataException()
+            _ => throw new InvalidDataException("지원하지 않는 이미지 형식")
         };
-        await using var file = OpenRead(path);
-        if (file.Length is <= 0 or > 16 * 1024 * 1024) throw new InvalidDataException();
+        await using var file = OpenRead(ValidateImagePath(path));
+        if (file.Length > WebImage.Limit) throw new InvalidDataException("이미지 용량 초과 (16 MB)");
         byte[] bytes = new byte[file.Length];
         await file.ReadExactlyAsync(bytes);
-        return new(mime, mime == "image/svg+xml" ? Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF') : Convert.ToBase64String(bytes));
+        return WebImage.Decode(bytes, mime);
     }
 }

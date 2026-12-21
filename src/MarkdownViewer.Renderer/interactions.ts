@@ -46,6 +46,9 @@ export function configureDetail(dialog: HTMLDialogElement) {
     before = window.scrollY
     const copy = box.cloneNode(true) as HTMLElement
     copy.querySelectorAll('[data-action=expand],.zoom').forEach(el => el.remove())
+    const select = copy.querySelector("select")
+    if (select) select.value = box.querySelector("select")!.value
+    copy.querySelector(".image-tools")?.remove()
     content.replaceChildren(copy)
     label.textContent = copy.querySelector('b')?.textContent ?? (copy.querySelector('table') ? '표' : '그래프')
     document.documentElement.classList.add('enlarging')

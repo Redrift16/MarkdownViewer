@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 namespace MarkdownViewer.Core;
 
 public enum ReadingStyle { A, B, C, D, E, F }
+public enum DiagramMode { Auto, Curved, Orthogonal }
 public enum ColorMode { System, Light, Dark, Ivory }
 
 public sealed record Typography(
@@ -36,6 +37,10 @@ public sealed class Preferences
     public ColorMode Theme { get; set; }
     public bool ShowToc { get; set; }
     public bool TocOnRight { get; set; }
+    public DiagramMode Diagram { get; set; }
+    public bool LocalImages { get; set; } = true;
+    public bool WebImages { get; set; } = true;
+    public bool AutoLoadWeb { get; set; }
     public bool UseTabs { get; set; } = true;
     public Dictionary<ReadingStyle, Typography> Profiles { get; init; } = [];
 

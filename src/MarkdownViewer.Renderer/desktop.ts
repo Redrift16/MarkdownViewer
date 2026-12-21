@@ -1,10 +1,12 @@
-import {render, renderDiagrams, placeImage, type DocumentData} from './render'
+import {loadImages,type ImageOptions,type ImageResult} from './images'
+import {render, renderDiagrams, updateDiagram, type DocumentData} from './render'
 import {ReadingPosition, type ReadingMark} from './position'
 import {DocumentSearch} from './search'
 import {configureDetail, copyText} from './interactions'
 import {icon, type Icon} from './icons'
 
-type State = {
+type State = ImageOptions & {
+  diagram?: string
   style: string; theme: string; focus: boolean; showToc: boolean; tocOnRight: boolean
   profile: { font:string; mono:string; size:number; code:number; leading:number; gap:number; width:number; fullWidth:boolean; wrap:boolean; numbers:boolean }
 }
@@ -12,7 +14,7 @@ type Command =
   | {kind:'open'; id:string; document:DocumentData; state:State; mark?:ReadingMark; fragment?:string; reload?:boolean; automatic?:boolean}
   | {kind:'restore'; id:string; mark:ReadingMark}
   | {kind:'state'; id:string; state:State}
-  | {kind:'image'; id:string; index:number; image?:{mime:string;content:string}}
+  | ImageResult
   | {kind:'search'; id:string; query:string; step:number; preservePosition?:boolean}
   | {kind:'toc'; id:string}
 declare const chrome: { webview: {
@@ -30,7 +32,7 @@ const dialog = $<HTMLDialogElement>('#detail')
 const enlarge = configureDetail(dialog)
 for (const node of document.querySelectorAll<HTMLElement>('[data-icon]')) node.outerHTML = icon(node.dataset.icon as Icon)
 let headings:HTMLElement[] = []
-let images:HTMLElement[] = []
+let imageResult:(cmd:ImageResult)=>void
 let search = new DocumentSearch(reader)
 let position = new ReadingPosition(reader, ()=>0)
 let lastMark:ReadingMark = {edge:'start'}
@@ -162,7 +164,6 @@ async function open(cmd:Extract<Command,{kind:'open'}>) {
   wasWide = wide.matches
   floating = false
   $('.filename').textContent = cmd.document.filename
-  images = [...reader.querySelectorAll<HTMLElement>('.image')]
   outline()
   apply()
   scrollTo(0,0)
@@ -176,7 +177,7 @@ async function open(cmd:Extract<Command,{kind:'open'}>) {
   track()
   lastMark = position.bookmark()
   send('displayed',{headings:headings.length,previous,mark:lastMark})
-  images.forEach((span,index)=>send('asset',{index,target:span.dataset.target}))
+  imageResult = loadImages(reader,state,send,change)
   const y = scrollY
   await document.fonts.ready
   if (cmd.id !== id) return
@@ -184,41 +185,17 @@ async function open(cmd:Extract<Command,{kind:'open'}>) {
     if (cmd.fragment) anchors.get(cmd.fragment.toLowerCase())?.scrollIntoView({block:'start'})
     else if (saved) position.restore(saved)
   }
-  await renderDiagrams(reader, mutate=>{if (cmd.id===id) change(mutate)})
+  await renderDiagrams(reader, mutate=>{if (cmd.id===id) change(mutate)},state.diagram)
   if (cmd.id===id) send('complete',{headings:titles.length, diagrams:reader.querySelectorAll('.rendered').length})
 }
 
-function imageResult(cmd:Extract<Command,{kind:'image'}>) {
-  const span = images[cmd.index]
-  if (!span) return
-  const fallback = ()=>{
-    if (cmd.id!==id) return
-    change(()=>{
-      span.classList.add('failed')
-      const choose = document.createElement('button')
-      choose.textContent = '로컬 이미지 선택'
-      choose.onclick = ()=>send('chooseImage',{index:cmd.index,target:span.dataset.target})
-      span.replaceChildren((span.dataset.alt || '이미지')+' · 표시할 수 없습니다. ', choose)
-    })
-  }
-  if (!cmd.image) return fallback()
-  try {
-    const {mime,content} = cmd.image
-    const temporary = document.createElement('span')
-    temporary.dataset.alt = span.dataset.alt
-    const image = placeImage(temporary,mime,content)
-    void image.decode().then(()=>{
-      if (cmd.id !== id) return
-      image.width = image.naturalWidth
-      image.height = image.naturalHeight
-      change(()=>{
-        span.classList.remove('failed')
-        span.replaceChildren(...temporary.childNodes)
-        span.parentElement!.classList.add('chart')
-      })
-    },fallback)
-  } catch {fallback()}
-}
+document.addEventListener('change',e=>{
+  if (!(e.target instanceof HTMLSelectElement)) return
+  const figure = e.target.closest<HTMLElement>('.diagram')
+  if (!figure) return
+  const original = reader.querySelector<HTMLElement>('.diagram[data-line="'+figure.dataset.line+'"]')
+  if (original) void updateDiagram(original,e.target.value,change)
+})
 
 $('#up').onclick = ()=>go(headings[current]?.getBoundingClientRect().top < -1 ? current : current-1)
 $('#down').onclick = ()=>go(current+1)
@@ -302,6 +279,11 @@ document.addEventListener('keydown', e=>{
   if (el instanceof HTMLElement && el.matches('a[data-target]') && ['Enter',' '].includes(e.key)) {e.preventDefault(); el.click()}
   if (dialog.open || !id) return
   if (e.key==='Escape' && floating) {toggleContents(); return}
+  if (e.ctrlKey && !e.altKey && e.key==='F4') {
+    e.preventDefault()
+    if (!e.repeat) send('key',{option:'KeyW'})
+    return
+  }
   if (e.ctrlKey && !e.altKey && e.key==='Tab') {
     e.preventDefault()
     if (!e.repeat) send('key',{option:e.shiftKey ? 'previousTab' : 'nextTab'})
@@ -337,7 +319,13 @@ chrome.webview.addEventListener('message',({data:cmd})=>{
       break
     case 'state':
       change(()=>{
+        const old = state
         state=cmd.state
+        if (old.localImages!==state.localImages || old.webImages!==state.webImages || old.autoLoadWeb!==state.autoLoadWeb) {
+          document.querySelector<HTMLDialogElement>("dialog[open]:has(.image)")?.close()
+          imageResult=loadImages(reader,state,send,change)
+        }
+        if (old.diagram!==state.diagram) void renderDiagrams(reader,change,state.diagram)
         apply()
       })
       break

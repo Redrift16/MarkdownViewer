@@ -34,7 +34,7 @@
             <AppBarButton x:Name="RecentButton" Label="최근 문서" Icon="Clock"/>
             <AppBarButton x:Name="EditButton" Label="편집기로 열기" Icon="Edit" IsEnabled="False"/>
             <AppBarSeparator/>
-            <AppBarToggleButton x:Name="TocButton" Label="목차" Icon="List" Click="TocClicked" IsEnabled="False"/>
+            <AppBarToggleButton BorderThickness="0" x:Name="TocButton" Label="목차" Icon="List" Click="TocClicked" IsEnabled="False"/>
             <AppBarButton x:Name="FindButton" Label="찾기" Icon="Find" Click="FindClicked"
                           ToolTipService.ToolTip="본문 찾기 (Ctrl+F)" IsEnabled="False"/>
             <AppBarButton x:Name="SettingsButton" Label="읽기 설정" Click="SettingsClicked">
@@ -45,8 +45,8 @@
                 <AppBarButton.Icon><FontIcon Glyph="&#xE740;"/></AppBarButton.Icon>
             </AppBarButton>
             <CommandBar.SecondaryCommands>
-                <AppBarToggleButton x:Name="PinButton" Label="항상 위" Icon="Pin" Click="PinClicked"/>
-                <AppBarToggleButton x:Name="TabsButton" Label="탭 보기" Click="TabsClicked" Icon="TwoPage"/>
+                <AppBarToggleButton BorderThickness="0" x:Name="PinButton" Label="항상 위" Icon="Pin" Click="PinClicked"/>
+                <AppBarToggleButton BorderThickness="0" x:Name="TabsButton" Label="탭 보기" Click="TabsClicked" Icon="TwoPage"/>
                 <AppBarButton x:Name="MoveButton" Label="현재 탭 이동" Icon="Switch" Click="MoveClicked"/>
                 <AppBarButton x:Name="RefreshButton" Label="새로 고침 (F5)" Icon="Refresh"
                               IsEnabled="False" Click="RefreshClicked"/>

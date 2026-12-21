@@ -5,16 +5,9 @@
     <Window.SystemBackdrop><MicaBackdrop /></Window.SystemBackdrop>
     <Grid x:Name="Root" RowDefinitions="Auto,*" ActualThemeChanged="ThemeChanged"
           KeyboardAcceleratorPlacementMode="Hidden">
-        <Grid.Resources>
-            <DataTemplate x:Key="TabHeader">
-                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" FontSize="12"/>
-            </DataTemplate>
-        </Grid.Resources>
         <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="Tab" Modifiers="Control" Invoked="TabKey"/>
-            <KeyboardAccelerator Key="Tab" Modifiers="Control,Shift" Invoked="TabKey"/>
-            <KeyboardAccelerator Key="T" Modifiers="Control" Invoked="TabKey"/>
-            <KeyboardAccelerator Key="W" Modifiers="Control" Invoked="TabKey"/>
+            <KeyboardAccelerator Key="T" Modifiers="Control" Invoked="DocumentKey"/>
+            <KeyboardAccelerator Key="W" Modifiers="Control" Invoked="DocumentKey"/>
             <KeyboardAccelerator Key="O" Modifiers="Control" Invoked="DocumentKey"/>
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="DocumentKey"/>
             <KeyboardAccelerator Key="F11" Invoked="DocumentKey"/>
@@ -23,39 +16,22 @@
             <KeyboardAccelerator Key="Escape" Invoked="DocumentKey"/>
         </Grid.KeyboardAccelerators>
         <Grid x:Name="ReaderTitleBar" Height="48" ColumnDefinitions="Auto,*,Auto,Auto"
-              Loaded="TitleBarLoaded" SizeChanged="TitleSizeChanged">
+              Loaded="TitleBarLoaded">
             <Image Source="ms-appx:///Assets/Square44x44Logo.png" Width="20" Height="20" Margin="12,0,6,0"
                    AutomationProperties.Name="MarkdownViewer"/>
-            <TabView x:Name="Tabs" Grid.Column="1" TabWidthMode="SizeToContent"
-                     CanDragTabs="True" CanReorderTabs="False" AllowDropTabs="True"
-                     VerticalAlignment="Bottom" Padding="0" Background="Transparent" SizeChanged="TabStripSizeChanged"
+            <TabView x:Name="Tabs" Grid.Column="1" CanTearOutTabs="True" CanReorderTabs="True"
                      AutomationProperties.Name="문서 탭" AddTabButtonClick="AddClicked"
                      TabCloseRequested="TabCloseRequested" SelectionChanged="SelectionChanged"
-                     TabDragStarting="TabDragStarting" TabDroppedOutside="TabDroppedOutside"
-                     TabStripDragOver="TabStripDragOver" TabStripDrop="TabStripDrop">
-                <TabView.Resources>
-                    <x:Double x:Key="TabViewItemMinHeight">36</x:Double>
-                    <Thickness x:Key="TabViewItemAddButtonContainerPadding">3,0,0,5</Thickness>
-                    <!-- The tab picker replaces both scroll arrows, leaving space for a full tab. -->
-                    <x:Double x:Key="TabViewItemScrollButtonWidth">0</x:Double>
-                    <Thickness x:Key="TabViewItemLeftScrollButtonContainerPadding">0</Thickness>
-                    <Thickness x:Key="TabViewItemRightScrollButtonContainerPadding">0</Thickness>
-                </TabView.Resources>
+                     TabTearOutWindowRequested="RequestWindow" TabTearOutRequested="TearOut"
+                     ExternalTornOutTabsDropping="CheckDrop" ExternalTornOutTabsDropped="ReceiveTabs">
                 <TabView.TabStripFooter>
-                    <Grid x:Name="TabFiller" SizeChanged="TitleSizeChanged"/>
+                    <Grid x:Name="TabFiller" Background="Transparent"/>
                 </TabView.TabStripFooter>
             </TabView>
             <TextBlock x:Name="SingleTitle" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Style="{ThemeResource CaptionTextBlockStyle}" Margin="6,0,12,0" IsHitTestVisible="False"/>
             <StackPanel x:Name="TitleButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom"
-                        Spacing="2" Margin="0,0,6,0" SizeChanged="TitleSizeChanged">
-                <Button x:Name="TabListButton" Width="36" Height="36" Padding="0" Style="{StaticResource SubtleButtonStyle}"
-                        AutomationProperties.Name="열린 탭 목록" ToolTipService.ToolTip="열린 탭 목록">
-                    <FontIcon Glyph="&#xE70D;" FontSize="14"/>
-                    <Button.Flyout>
-                        <MenuFlyout Opening="TabListOpening" Placement="BottomEdgeAlignedRight"/>
-                    </Button.Flyout>
-                </Button>
+                        Spacing="2" Margin="0,0,6,0">
                 <Button x:Name="ExitFocus" Visibility="Collapsed" Width="34" Height="32" Padding="0"
                         Click="ExitFocusClicked" Style="{StaticResource SubtleButtonStyle}"
                         AutomationProperties.Name="집중 모드 종료" ToolTipService.ToolTip="집중 모드 종료 (Esc)">
@@ -69,6 +45,13 @@
             </StackPanel>
             <Border x:Name="CaptionInset" Grid.Column="3" Width="138"/>
         </Grid>
-        <Grid x:Name="Documents" Grid.Row="1"/>
+        <Grid x:Name="Documents" Grid.Row="1">
+            <!-- TabView scopes its accelerators to the strip. The document host is a sibling. -->
+            <Grid.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Tab" Modifiers="Control" ScopeOwner="{x:Bind Documents}" Invoked="DocumentKey"/>
+                <KeyboardAccelerator Key="Tab" Modifiers="Control,Shift" ScopeOwner="{x:Bind Documents}" Invoked="DocumentKey"/>
+                <KeyboardAccelerator Key="F4" Modifiers="Control" ScopeOwner="{x:Bind Documents}" Invoked="DocumentKey"/>
+            </Grid.KeyboardAccelerators>
+        </Grid>
     </Grid>
 </Window>

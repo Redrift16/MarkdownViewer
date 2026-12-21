@@ -18,6 +18,7 @@ public sealed partial class DocumentView : UserControl
     private bool ready, focused, picking, closing;
     private int request;
 
+    internal WeakReference<MainWindow>? DragWindow { get; set; }
     internal MainWindow Owner { get; set; }
     internal TabViewItem Tab { get; } = new() { Header = "시작" };
     internal bool IsFocusedMode => focused;
@@ -76,7 +77,7 @@ public sealed partial class DocumentView : UserControl
         Toggle(TabsButton, preferences.UseTabs, SetTabs);
         if (preferences.UseTabs)
         {
-            Command("열린 탭 목록", Symbol.List, () => Owner.ShowTabList(anchor));
+            Command("다음 탭", Symbol.Forward, () => Owner.TabCommand("nextTab"));
             Command(MoveButton.Label, Symbol.Switch, () => ShowMoveMenu(anchor));
             Command("현재 탭 닫기", Symbol.Cancel, () => Owner.CloseTab(this));
         }
@@ -161,6 +162,7 @@ public sealed partial class DocumentView : UserControl
     {
         DismissMenus();
         ready = false;
+        ResetImages();
         Browser.Close();
         BrowserHost.Children.Clear();
     }
@@ -172,6 +174,7 @@ public sealed partial class DocumentView : UserControl
         watcher?.Dispose();
         CancelUpdate();
         SaveReading();
+        ResetImages();
         Browser.Close();
         Tab.Tag = null;
     }

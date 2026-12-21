@@ -158,6 +158,12 @@ public sealed partial class DocumentView
         Choice("목차 위치 · 모든 스타일", ["왼쪽", "오른쪽"], preferences.TocOnRight ? 1 : 0,
             i => preferences.TocOnRight = i == 1);
         Divider();
+        Choice("Mermaid 표현 방식", ["자동", "곡선형", "직교형"], (int)preferences.Diagram,
+            i => preferences.Diagram = (DiagramMode)i);
+        Option("로컬 이미지 표시", preferences.LocalImages, value => preferences.LocalImages = value);
+        Option("웹 이미지 표시", preferences.WebImages, value => preferences.WebImages = value);
+        Option("웹 이미지 자동 로딩", preferences.AutoLoadWeb, value => preferences.AutoLoadWeb = value);
+        Divider();
         TitleText(Names[(int)preferences.Style] + " 설정");
         var p = preferences.Current;
         var widthSlider = Range("페이지 너비", p.Width, Typography.MinimumWidth, Typography.MaximumWidth, 10,
@@ -192,6 +198,11 @@ public sealed partial class DocumentView
     internal void ApplyPreferences()
     {
         StyleButton.Content = Names[(int)preferences.Style];
+        if (imageOptions != (preferences.LocalImages, preferences.WebImages, preferences.AutoLoadWeb))
+        {
+            ResetImages();
+            imageOptions = (preferences.LocalImages, preferences.WebImages, preferences.AutoLoadWeb);
+        }
         TabsButton.IsChecked = preferences.UseTabs;
         MoveButton.Visibility = preferences.UseTabs ? Visibility.Visible : Visibility.Collapsed;
         UpdateReader();

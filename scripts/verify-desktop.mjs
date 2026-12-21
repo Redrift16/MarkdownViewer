@@ -47,7 +47,7 @@ try {
   }
   await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true})))
   assert.equal((await last('key')).option,'KeyF')
-  for(const [key,option] of [['Tab','nextTab'],['Tab','previousTab'],['t','KeyT'],['w','KeyW']]) {
+  for(const [key,option] of [['Tab','nextTab'],['Tab','previousTab'],['t','KeyT'],['w','KeyW'],['F4','KeyW']]) {
     await page.evaluate(({key,option})=>document.dispatchEvent(new KeyboardEvent('keydown',{
       key,ctrlKey:true,shiftKey:option==='previousTab'
     })),{key,option})
@@ -129,6 +129,8 @@ try {
   const fence = s=>'```mermaid\n'+s+'\n```'
   await open('diagrams',diagrams.map(([src])=>fence(src)).join('\n\n'))
   assert.equal((await last('complete')).diagrams,diagrams.length)
+  assert.deepEqual(await page.locator('#reader .diagram img').evaluateAll(images=>images.map(i=>i.dataset.layout)),
+    ['elk','dagre','elk','elk','elk'])
   for (const [index,[, ...labels]] of diagrams.entries()) {
     const svg = await page.locator('#reader .diagram img').nth(index).evaluate(img=>{
       const svg = new DOMParser().parseFromString(decodeURIComponent(img.src.split(',')[1]),'image/svg+xml')
@@ -145,6 +147,43 @@ try {
   await page.locator('.diagram [data-action=expand]').first().click()
   assert.equal(await page.locator('#detail .diagram img').isVisible(),true)
   await page.click('#closeDetail')
+  await open('routing',fence('flowchart LR\nA-->B\nA-->C\nC-->D\nB-->D'))
+  const diagram = page.locator('#reader .diagram')
+  const edges = await diagram.locator('img').evaluate(img=>{
+    const doc = new DOMParser().parseFromString(decodeURIComponent(img.src.split(',')[1]),'image/svg+xml')
+    return [...doc.querySelectorAll('path.flowchart-link')].map(p=>p.getAttribute('d'))
+  })
+  assert.equal(edges.length,4)
+  for (const edge of edges) {
+    assert.match(edge,/^M[-0-9.,L]+$/)
+    const points = edge.slice(1).split('L').map(p=>p.split(',').map(Number))
+    for (let i=1;i<points.length;i++) {
+      assert.ok(points[i][0]===points[i-1][0] || points[i][1]===points[i-1][1],edge)
+    }
+  }
+  await diagram.locator('select').selectOption('Curved')
+  await page.waitForSelector('#reader .diagram img[data-layout=dagre]')
+  await diagram.locator('[data-action=expand]').click()
+  await page.locator('#detail select').selectOption('Orthogonal')
+  await page.waitForSelector('#detail img[data-layout=elk]')
+  assert.equal(await diagram.locator('select').inputValue(),'Orthogonal')
+  await page.click('#closeDetail')
+  await open('images',[
+    '<img src="https://example.org/item?id=1&amp;v=2" alt="원격" width="50%" title="안내" onerror="window.bad=true">',
+    '![로컬](C:\\문서 폴더\\그림(1).png)',
+    '![URI](file:///C:/docs/example.png)',
+    '![복사](https://example.org/item?id=1&v=2)'
+  ].join('\n\n'))
+  const assets = ()=>page.evaluate(()=>window.messages.filter(m=>m.id==='images' && m.kind==='asset'))
+  assert.deepEqual((await assets()).map(m=>m.target),['C:\\문서 폴더\\그림(1).png','file:///C:/docs/example.png'])
+  await page.getByText('모두 불러오기').first().click()
+  assert.equal((await assets()).length,4)
+  assert.equal((await assets())[2].target,'https://example.org/item?id=1&v=2')
+  await send({kind:'image',id:'images',index:0,image:{mime:'image/svg+xml',content:svg}})
+  await page.waitForSelector('.image img')
+  assert.equal(await page.locator('.image img').evaluate(i=>i.style.width),'50%')
+  await send({kind:'state',id:'images',state:{...state,webImages:false,localImages:false}})
+  assert.equal(await page.locator('.image:visible').count(),0)
   await open('unsafe',['flowchart TD\nA-->B\nclick A "https://invalid.example"',
     '%%{init: {"securityLevel":"loose"}}%%\nflowchart LR\nA-->B',
     'erDiagram\n  A ||--o{ B : "<script>window.bad=true</script>"'].map(fence).join('\n\n'))

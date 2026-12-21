@@ -85,7 +85,9 @@ public sealed partial class DocumentView
         try
         {
             var link = current.ResolveLink(target, root);
-            await OpenAsync(link.Path, Navigation.Link, root, fragment:link.Fragment);
+            if (StringComparer.OrdinalIgnoreCase.Equals(current.FullPath, link.Path))
+                await OpenLinkAsync(link.Path, root, link.Fragment);
+            else Owner.OpenLink(link.Path, root, link.Fragment);
         }
         catch (InvalidDataException)
         {
@@ -96,6 +98,9 @@ public sealed partial class DocumentView
             Warn("연결된 문서를 열 수 없습니다. " + e.Message);
         }
     }
+
+    internal Task OpenLinkAsync(string path, string scope, string? fragment)
+        => OpenAsync(path, Navigation.Link, scope, fragment: fragment);
 
     internal Task OpenAsync(string path) => OpenAsync(path, Navigation.Open);
 
@@ -139,6 +144,7 @@ public sealed partial class DocumentView
         }
         if (!same) chosenImages.Clear();
         root = page.Root;
+        ResetImages();
         current = page.Document;
         pending = null;
         opening = false;

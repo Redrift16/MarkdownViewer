@@ -35,6 +35,13 @@ public sealed class ReaderTests
             Assert.IsFalse(p.TocOnRight);
             Assert.AreEqual(770, p.Current.Width);
             Assert.AreEqual(19, p.Current.Size);
+            Assert.IsTrue(p.LocalImages && p.WebImages);
+            Assert.IsFalse(p.AutoLoadWeb);
+            Assert.AreEqual(DiagramMode.Auto, p.Diagram);
+            p.Diagram = DiagramMode.Orthogonal;
+            p.LocalImages = false;
+            p.WebImages = false;
+            p.AutoLoadWeb = true;
             p.ShowToc = true;
             p.UseTabs = false;
             p.TocOnRight = true;
@@ -50,6 +57,9 @@ public sealed class ReaderTests
             Assert.AreEqual(2000, read.Current.Width);
             Assert.IsTrue(read.Current.FullWidth);
             read.ResetCurrent();
+            Assert.AreEqual(DiagramMode.Orthogonal, read.Diagram);
+            Assert.IsFalse(read.LocalImages || read.WebImages);
+            Assert.IsTrue(read.AutoLoadWeb);
             Assert.IsTrue(read.ShowToc);
             Assert.IsFalse(read.UseTabs);
             Assert.IsTrue(read.TocOnRight);
@@ -110,11 +120,19 @@ public sealed class ReaderTests
     }
 
     [TestMethod]
+    public async Task RejectPrivateOrInsecureImagesBeforeConnecting()
+    {
+        foreach (var url in new[] { "http://example.com", "https://127.0.0.1/a", "https://[::1]/",
+            "https://169.254.169.254/", "https://192.168.0.1/", "https://user@example.com/" })
+            await Assert.ThrowsAsync<InvalidDataException>(() => WebImage.DownloadAsync(new Uri(url), default));
+    }
+
+    [TestMethod]
     public async Task ImageBoundaries()
     {
         var root = AppContext.BaseDirectory;
         var file = Path.Combine(root, Guid.NewGuid()+".md");
-        var image = Path.Combine(root, Guid.NewGuid()+" 도식.svg");
+        var image = Path.Combine(root, Guid.NewGuid()+" 한글 도식(1)#.svg");
         try
         {
             File.WriteAllText(file, "ok");
@@ -124,7 +142,10 @@ public sealed class ReaderTests
             Assert.AreEqual(image, path);
             Assert.AreEqual(new ImageData("image/svg+xml","<svg/>"), await LocalDocument.ReadImageAsync(path));
             await Assert.ThrowsAsync<InvalidDataException>(()=>LocalDocument.ReadImageAsync(file));
-            foreach (string target in new[] { @"..\outside.png", "%2e%2e%2fpath.svg", @"C:\test.svg",
+            Assert.AreEqual(image, doc.ResolveImage(image));
+            Assert.AreEqual(image, doc.ResolveImage(new Uri(image).AbsoluteUri));
+            Assert.AreEqual(image, doc.ResolveImage("../" + Path.GetFileName(Path.TrimEndingDirectorySeparator(root)) + "/" + Path.GetFileName(image)));
+            foreach (string target in new[] {
                 "\\\\host\\path.png", "https://example.org/test.png", "image.svg:stream", "/absolute.svg" })
                 Assert.Throws<InvalidDataException>(()=>doc.ResolveImage(target));
         }

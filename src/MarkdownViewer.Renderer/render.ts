@@ -1,3 +1,4 @@
+import {imageRules} from './images'
 import MarkdownIt from 'markdown-it'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js/lib/core'
@@ -54,7 +55,7 @@ function makeCode(source: string, lang: string) {
   figure.className = 'codebox' + (graph ? ' diagram' : '')
   figure.dataset.language = lang
   figure.innerHTML = `<figcaption>${icon(graph ? 'graph' : 'code')}<b></b>
-    ${graph ? '<button data-action="source" aria-pressed="false">원문</button>' : button('numbers','줄 번호 전환') + button('wrap','줄바꿈 전환')}
+    ${graph ? '<select aria-label="Mermaid 표현 방식"><option value="Auto">자동</option><option value="Curved">곡선형</option><option value="Orthogonal">직교형</option></select><button data-action="source" aria-pressed="false">원문</button>' : button('numbers','줄 번호 전환') + button('wrap','줄바꿈 전환')}
     ${button('copy','코드 복사','복사')}${button('expand', graph ? '도식 확대' : '코드 확대')}
     </figcaption><pre tabindex="0"></pre>`
   figure.querySelector('b')!.textContent = Object.hasOwn(languages, lang) ? languages[lang] : lang
@@ -69,7 +70,7 @@ function addZoom(container: HTMLElement, label: string) {
   container.append(control)
 }
 
-function imageFrom(svg: string, alt: string, isGraph: boolean) {
+function imageFrom(svg: string, alt: string, isGraph: boolean, orthogonal = false) {
   // The display surface is an isolated image, never a live SVG document or an object.
   const safe = DOMPurify.sanitize(svg, {
     USE_PROFILES: { svg: true, svgFilters: true },
@@ -81,6 +82,15 @@ function imageFrom(svg: string, alt: string, isGraph: boolean) {
     safe.setAttribute('viewBox', [0, 0, safe.width.baseVal.value, safe.height.baseVal.value].join(' '))
   }
   if (!safe || !safe.viewBox.baseVal.width || !safe.viewBox.baseVal.height) throw Error('SVG 크기 확인 필요')
+  if (orthogonal) {
+    // ELK 0.2 rounds each bend with a quadratic arc. The control point is the
+    // original right-angle corner. Keep node outlines and arrowheads untouched.
+    for (const edge of safe.querySelectorAll('path[id]:not(marker path)')) {
+      const path = edge.getAttribute('d')
+      if (!path || !/^M[-\d., LQ]+$/.test(path)) continue
+      edge.setAttribute('d',path.replace(/Q([-\d.]+,[-\d.]+) ([-\d.]+,[-\d.]+)/g,'L$1L$2'))
+    }
+  }
   const { width, height } = safe.viewBox.baseVal
   safe.setAttribute('width', String(width))
   safe.setAttribute('height', String(height))
@@ -105,6 +115,7 @@ export function placeImage(span: HTMLElement, mime: string, content: string) {
 
 export function render(reader: HTMLElement, input: DocumentData, updating=false) {
   const md = new MarkdownIt({ html: false, linkify: false, typographer: false })
+  imageRules(md)
   const tokens = md.parse(input.markdown, {})
   const blocks = new Map<number, HTMLElement>()
   const esc = md.utils.escapeHtml
@@ -120,10 +131,6 @@ export function render(reader: HTMLElement, input: DocumentData, updating=false)
   md.renderer.rules.link_open = (tokens, i) => {
     const target = esc(tokens[i].attrGet('href') ?? '')
     return `<a tabindex="0" role="button" data-target="${target}" title="${target}">`
-  }
-  md.renderer.rules.image = (tokens, i) => {
-    const t = tokens[i]
-    return `<span class="image" data-target="${esc(t.attrGet('src') ?? '')}">${esc(t.content)}</span>`
   }
   md.renderer.rules.fence = md.renderer.rules.code_block = (tokens, i) => {
     const t = tokens[i]
@@ -204,43 +211,75 @@ function diagramSource(raw: string) {
   return source
 }
 
-export async function renderDiagrams(reader: HTMLElement, update: (change: () => void) => void) {
-  const figures = [...reader.querySelectorAll<HTMLElement>('.diagram')]
-  if (!figures.length) return
-  const { default: mermaid } = await import('mermaid')
+// Mermaid configuration is global. Serialize initialization and rendering, including retries.
+let queue = Promise.resolve()
+let registered = false
+let counter = 0
+
+async function draw(source:string, orthogonal:boolean) {
+  const {default:mermaid} = await import('mermaid')
+  if (orthogonal && !registered) {
+    mermaid.registerLayoutLoaders((await import('@mermaid-js/layout-elk')).default)
+    registered = true
+  }
   mermaid.initialize({
-    startOnLoad: false, securityLevel: 'strict', theme: 'base', suppressErrorRendering: true,
-    htmlLabels: false, flowchart: { nodeSpacing: 34, rankSpacing: 36, padding: 12 },
-    themeVariables: {
-      fontFamily: 'Malgun Gothic, sans-serif', fontSize: '15px',
-      primaryColor: '#e9f5f1', primaryBorderColor: '#53a48e', primaryTextColor: '#143c36',
-      lineColor: '#637680', secondaryColor: '#f1f4fa', tertiaryColor: '#f8fafa', edgeLabelBackground: '#ffffff'
+    startOnLoad:false, securityLevel:'strict', theme:'base', suppressErrorRendering:true,
+    layout:orthogonal ? 'elk' : 'dagre', htmlLabels:false,
+    flowchart:{nodeSpacing:34,rankSpacing:36,padding:12,curve:orthogonal ? 'linear' : 'basis'},
+    themeVariables:{
+      fontFamily:'Malgun Gothic, sans-serif',fontSize:'15px',
+      primaryColor:'#e9f5f1',primaryBorderColor:'#53a48e',primaryTextColor:'#143c36',
+      lineColor:'#637680',secondaryColor:'#f1f4fa',tertiaryColor:'#f8fafa',edgeLabelBackground:'#ffffff'
     }
   })
-  for (const figure of figures) {
-    const raw = figure.querySelector('code')!.textContent!
-    const scratch = document.createElement('div')
-    scratch.className = 'scratch'
-    document.body.append(scratch)
+  const scratch = document.createElement('div')
+  scratch.className = 'scratch'
+  document.body.append(scratch)
+  try {
+    const {svg} = await mermaid.render('diagram'+ ++counter,source,scratch)
+    const img = imageFrom(svg,'Mermaid 도식 · '+source.split(/\s/,1)[0],true,orthogonal)
+    await img.decode()
+    img.dataset.layout = orthogonal ? 'elk' : 'dagre'
+    return img
+  } finally { scratch.remove() }
+}
+
+type Change = (change:()=>void)=>void
+export function updateDiagram(figure:HTMLElement, mode:string, update:Change) {
+  figure.dataset.mode = mode
+  const copies = ()=>[figure,...document.querySelectorAll<HTMLElement>(
+    '#enlarged .diagram[data-line="'+figure.dataset.line+'"]')]
+  for (const box of copies()) box.querySelector('select')!.value=mode
+  const valid = ()=>figure.isConnected && figure.dataset.mode===mode
+  queue = queue.then(async ()=>{
+    if (!valid()) return
+    let img:HTMLImageElement|undefined
     try {
-      const source = diagramSource(raw)
-      const { svg } = await mermaid.render('diagram' + figure.dataset.line, source, scratch)
-      const img = imageFrom(svg, 'Mermaid 도식 · ' + source.split(/\s/,1)[0], true)
-      await img.decode()
-      update(() => {
-        figure.append(img)
-        figure.classList.add('rendered')
-      })
-    } catch {
-      update(() => {
-        figure.querySelector('[data-action=source]')?.remove()
-        const error = document.createElement('div')
-        error.className = 'diagram-error'
-        error.textContent = '도식을 표시할 수 없어 원문을 보여 드립니다.'
-        figure.querySelector('pre')!.before(error)
-      })
-    } finally {
-      scratch.remove()
-    }
-  }
+      const source = diagramSource(figure.querySelector('code')!.textContent!)
+      const supported = /^(?:flowchart|graph|erDiagram|classDiagram|stateDiagram)\b/.test(source)
+      if (mode!=='Curved' && supported) {
+        try { img = await draw(source,true) } catch { /* Retry with the bundled Dagre renderer. */ }
+      }
+      if (!img) img = await draw(source,false)
+    } catch { /* Keep the original code visible. */ }
+    if (!valid()) return
+    update(()=>{
+      for (const box of copies()) {
+        box.querySelector('img,.diagram-error')?.remove()
+        box.classList.toggle('rendered',!!img)
+        if (img) box.append(box===figure ? img : img.cloneNode())
+        else {
+          const error = document.createElement('div')
+          error.className = 'diagram-error'
+          error.textContent = '도식을 표시할 수 없어 원문을 보여 드립니다.'
+          box.querySelector('pre')!.before(error)
+        }
+      }
+    })
+  }).catch(error=>console.error(error))
+  return queue
+}
+
+export async function renderDiagrams(reader:HTMLElement,update:Change,mode='Auto') {
+  await Promise.all([...reader.querySelectorAll<HTMLElement>('.diagram')].map(box=>updateDiagram(box,mode,update)))
 }

@@ -146,3 +146,8 @@ pre code{display:grid;grid-template-columns:minmax(max-content,1fr);font-size:in
 #enlarged .pan table{min-width:100%}
 #enlarged .codebox{width:max-content;min-width:100%}
 .wrap #enlarged .codebox:not(.diagram){width:100%}
+.diagram figcaption{flex-wrap:wrap;height:auto;min-height:42px}
+.diagram select{font:inherit;color:var(--title);background:var(--soft);border:0;border-radius:4px;padding:3px}
+.image[hidden]{display:none}
+.image-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+.image button:not(.zoom){color:var(--accent);text-decoration:underline;padding:4px 6px;font-size:13px}

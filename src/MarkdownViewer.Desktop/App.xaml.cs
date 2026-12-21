@@ -39,6 +39,7 @@ public partial class App : Application
         {
             try
             {
+                AllowSetForegroundWindow(instance.ProcessId);
                 await instance.RedirectActivationToAsync(activation);
                 Exit();
                 return;
@@ -56,7 +57,7 @@ public partial class App : Application
 
     private static void Launch(string? path)
     {
-        if (path != null && Settings.UseTabs && Windows.LastOrDefault() is { } active)
+        if (path != null && Settings.UseTabs && Windows.LastOrDefault(w => w.Selected != null) is { } active)
         {
             active.BringForward();
             _ = active.OpenFileAsync(path);
@@ -82,6 +83,9 @@ public partial class App : Application
         }
         finally { LocalFree(argv); }
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(uint processId);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr CommandLineToArgvW(string command, out int count);

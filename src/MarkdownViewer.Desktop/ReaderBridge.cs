@@ -59,6 +59,7 @@ public sealed partial class DocumentView
 
     private object State() => new
     {
+        diagram = preferences.Diagram.ToString(), preferences.LocalImages, preferences.WebImages, preferences.AutoLoadWeb,
         style = preferences.Style.ToString(), profile = preferences.Current, focus = focused, preferences.ShowToc, preferences.TocOnRight,
         theme = preferences.Theme switch
         {
@@ -89,7 +90,7 @@ public sealed partial class DocumentView
 
     private sealed record Message(string Kind, string Id, string? Option = null, int Index = -1,
         string? Target = null, int Count = 0, int Current = 0, int Headings = 0,
-        ReadingMark? Mark = null, ReadingMark? Previous = null, bool Visible = false);
+        ReadingMark? Mark = null, ReadingMark? Previous = null, bool Visible = false, bool Manual = false, int Serial = 0, bool Retry = false);
 
     private async void Receive(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
@@ -180,22 +181,71 @@ public sealed partial class DocumentView
         catch (Exception ex) { Warn("문서 처리 중 오류가 발생했습니다. " + ex.Message); }
     }
 
+    private (bool, bool, bool) imageOptions;
+    private CancellationTokenSource? imageLifetime;
+    private readonly Dictionary<string, Task<ImageData>> downloads = new();
+    private readonly SemaphoreSlim slots = new(4);
+
+    private void ResetImages()
+    {
+        imageLifetime?.Cancel();
+        imageLifetime?.Dispose();
+        imageLifetime = null;
+        downloads.Clear();
+    }
+
+    private async Task<ImageData> DownloadAsync(Uri url, CancellationToken token)
+    {
+        await slots.WaitAsync(token);
+        try { return await WebImage.DownloadAsync(url, token).ConfigureAwait(false); }
+        finally { slots.Release(); }
+    }
+
     private async Task ProvideImageAsync(LocalDocument doc, Message message)
     {
+        var token = (imageLifetime ??= new()).Token;
         ImageData? image = null;
+        string? error = null;
+        string target = message.Target!;
+        string? key = null;
+        Task<ImageData>? task = null;
         try
         {
-            string? path = message.Kind == "asset"
-                ? chosenImages.GetValueOrDefault(message.Target!) ?? doc.ResolveImage(message.Target!)
-                : await PickAsync(".svg",".png",".jpg",".jpeg",".webp",".gif",".bmp");
-            if (path is null) return;
-            image = await LocalDocument.ReadImageAsync(path);
-            if (doc == current && message.Kind == "chooseImage") chosenImages[message.Target!] = path;
+            if (Uri.TryCreate(target, UriKind.Absolute, out var uri) && !uri.IsFile)
+            {
+                if (!preferences.WebImages || !(preferences.AutoLoadWeb || message.Manual) || message.Kind != "asset")
+                    throw new InvalidDataException("웹 이미지 로딩 차단");
+                key = uri.GetLeftPart(UriPartial.Query);
+                if (!downloads.TryGetValue(key, out task) || message.Retry && task.IsCompleted)
+                    downloads[key] = task = DownloadAsync(uri, token);
+                image = await task;
+                // Keep in-flight requests shared, with a bounded cache for later duplicates.
+                if (!token.IsCancellationRequested && downloads.Count > 16)
+                    downloads.Remove(key);
+            }
+            else
+            {
+                if (!preferences.LocalImages) return;
+                string? path = message.Kind == "asset"
+                    ? chosenImages.GetValueOrDefault(target) ?? doc.ResolveImage(target)
+                    : await PickAsync(".svg",".png",".jpg",".jpeg",".webp",".gif",".bmp");
+                if (path is null || token.IsCancellationRequested) return;
+                image = await LocalDocument.ReadImageAsync(path);
+                if (!token.IsCancellationRequested && message.Kind == "chooseImage") chosenImages[target] = path;
+            }
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex)
         {
-            // A missing or rejected image has an inline fallback. Do not discard the document.
+            if (key != null && downloads.GetValueOrDefault(key) == task) downloads.Remove(key);
+            error = ex is OperationCanceledException ? "다운로드 시간 초과" : ex.GetBaseException() switch
+            {
+                FileNotFoundException or DirectoryNotFoundException => "파일 없음",
+                UnauthorizedAccessException => "접근 권한 부족",
+                InvalidDataException invalid => invalid.Message,
+                _ => key == null ? "로컬 이미지 경로 또는 접근 권한을 확인하세요." : "네트워크 연결 실패"
+            };
         }
-        if (doc == current) Send(new { kind = "image", id = doc.Id, message.Index, image });
+        if (!token.IsCancellationRequested && doc == current)
+            Send(new { kind = "image", id = doc.Id, message.Index, message.Serial, image, error });
     }
 }
