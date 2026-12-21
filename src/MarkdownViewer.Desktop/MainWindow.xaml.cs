@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System.Runtime.InteropServices;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.System;
 using Windows.UI;
@@ -234,37 +235,71 @@ public sealed partial class MainWindow : Window
         Selected?.FocusDocument();
     }
 
-    private void RequestWindow(TabView sender, TabViewTabTearOutWindowRequestedEventArgs args)
+    // Tabs move between windows by drag and drop, as in File Explorer. Only the tab header follows the
+    // pointer; the document stays where it is and is rendered once, in the window that receives it.
+    private const string TabFormat = "MarkdownViewerTab";
+
+    private void TabDragStarting(TabView sender, TabViewTabDragStartingEventArgs args)
     {
-        var target = new MainWindow();
-        foreach (var tab in args.Tabs)
-            if (tab is TabViewItem { Tag: DocumentView view }) view.DragWindow = new(target);
-        args.NewWindowId = target.AppWindow.Id;
+        if (args.Tab.Tag is not DocumentView view) { args.Cancel = true; return; }
+        args.Data.Properties.Add(TabFormat, view);
+        args.Data.RequestedOperation = DataPackageOperation.Move;
     }
 
-    private void TearOut(TabView sender, TabViewTabTearOutRequestedEventArgs args)
+    private static DocumentView? DraggedView(DataPackageView data)
+        => data.Properties.TryGetValue(TabFormat, out var value) ? value as DocumentView : null;
+
+    private void TabStripDragOver(object sender, DragEventArgs args)
     {
-        foreach (var tab in args.Tabs)
-            if (tab is TabViewItem { Tag: DocumentView view } && view.DragWindow != null &&
-                view.DragWindow.TryGetTarget(out var target)) target.MoveHere(view, nativeDrag: true);
+        if (ShowTabs && DraggedView(args.DataView) is { } view && view.Owner != this)
+            args.AcceptedOperation = DataPackageOperation.Move;
     }
 
-    private void CheckDrop(TabView sender, TabViewExternalTornOutTabsDroppingEventArgs args)
-        => args.AllowDrop = ShowTabs && args.Tabs.All(tab => tab is TabViewItem { Tag: DocumentView });
-
-    private void ReceiveTabs(TabView sender, TabViewExternalTornOutTabsDroppedEventArgs args)
+    private void TabStripDrop(object sender, DragEventArgs args)
     {
-        int index = args.DropIndex;
-        foreach (var tab in args.Tabs)
-            if (tab is TabViewItem { Tag: DocumentView view })
+        if (!ShowTabs || DraggedView(args.DataView) is not { } view || view.Owner == this) return;
+        // TabView reports no drop index for another window's tab, so find it from the tab headers.
+        double x = args.GetPosition(Tabs).X;
+        int index = Tabs.TabItems.Count;
+        for (int i = 0; i < Tabs.TabItems.Count; i++)
+            if (Tabs.ContainerFromIndex(i) is TabViewItem item &&
+                x < item.TransformToVisual(Tabs).TransformPoint(default).X + item.ActualWidth / 2)
             {
-                // WinUI can reuse the hidden drag window until the pointer is released.
-                view.DragWindow = new(view.Owner);
-                MoveHere(view, index++, nativeDrag: true);
+                index = i;
+                break;
             }
+        MoveHere(view, index);
+        BringForward();
     }
 
-    internal void MoveHere(DocumentView view, int index = int.MaxValue, bool nativeDrag = false)
+    private void TabDroppedOutside(TabView sender, TabViewTabDroppedOutsideEventArgs args)
+    {
+        if (args.Tab.Tag is not DocumentView view || !GetCursorPos(out var pointer)) return;
+        var frame = AppWindow.Position;
+        var size = AppWindow.Size;
+        // Dropped back onto this window: nothing moves.
+        if (pointer.X >= frame.X && pointer.X < frame.X + size.Width && pointer.Y >= frame.Y && pointer.Y < frame.Y + size.Height)
+            return;
+        // The window opens with its tab strip under the pointer, where the tab header was dropped.
+        int scale = (int)Math.Round(Root.XamlRoot.RasterizationScale * 100);
+        var place = new PointInt32(pointer.X - 120 * scale / 100, pointer.Y - 20 * scale / 100);
+        // A window with one tab is moved itself, so its document does not reload.
+        if (Tabs.TabItems.Count == 1)
+        {
+            AppWindow.Move(place);
+            BringForward();
+            return;
+        }
+        var target = new MainWindow();
+        target.AppWindow.Move(place);
+        target.MoveHere(view);
+        target.Activate();
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out PointInt32 point);
+
+    internal void MoveHere(DocumentView view, int index = int.MaxValue)
     {
         var source = view.Owner;
         if (source == this || closed || source.closed) return;
@@ -272,8 +307,7 @@ public sealed partial class MainWindow : Window
         source.Remove(view);
         Attach(view, index);
         view.Start(null);
-        // Native tear-out closes the hidden source itself. Menu moves own that lifetime.
-        if (!nativeDrag && source.Tabs.TabItems.Count == 0)
+        if (source.Tabs.TabItems.Count == 0)
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (!source.closed && source.Tabs.TabItems.Count == 0) source.Close();

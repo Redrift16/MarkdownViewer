@@ -19,11 +19,11 @@
              the icon is its header and the drag region with the caption inset is its footer,
              so its bottom border runs under both and the selected tab opens into the command bar. -->
         <Grid x:Name="ReaderTitleBar" Loaded="TitleBarLoaded">
-            <TabView x:Name="Tabs" CanTearOutTabs="True" CanReorderTabs="True"
+            <TabView x:Name="Tabs" CanDragTabs="True" CanReorderTabs="True" AllowDropTabs="True"
                      AutomationProperties.Name="문서 탭" AddTabButtonClick="AddClicked"
                      TabCloseRequested="TabCloseRequested" SelectionChanged="SelectionChanged"
-                     TabTearOutWindowRequested="RequestWindow" TabTearOutRequested="TearOut"
-                     ExternalTornOutTabsDropping="CheckDrop" ExternalTornOutTabsDropped="ReceiveTabs">
+                     TabDragStarting="TabDragStarting" TabDroppedOutside="TabDroppedOutside"
+                     TabStripDragOver="TabStripDragOver" TabStripDrop="TabStripDrop">
                 <TabView.TabStripHeader>
                     <Image x:Name="TabIcon" Source="ms-appx:///Assets/Square44x44Logo.png" Width="20" Height="20"
                            Margin="12,8,6,0" VerticalAlignment="Center" AutomationProperties.Name="MarkdownViewer"/>

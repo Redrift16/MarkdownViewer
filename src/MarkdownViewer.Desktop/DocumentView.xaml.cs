@@ -20,7 +20,6 @@ public sealed partial class DocumentView : UserControl
     private bool ready, focused, picking, closing;
     private int request;
 
-    internal WeakReference<MainWindow>? DragWindow { get; set; }
     internal MainWindow Owner { get; set; }
     internal TabViewItem Tab { get; } = new() { Header = "시작" };
     internal bool IsFocusedMode => focused;

@@ -57,7 +57,13 @@ public partial class App : Application
             }
         }
         if (instance.IsCurrent)
-            instance.Activated += (_, next) => queue.TryEnqueue(() => Open(Documents(next, redirected: true)));
+            instance.Activated += (_, next) =>
+            {
+                // Read the paths before this handler returns. A redirected file activation holds storage
+                // items owned by the redirecting process, which exits as soon as the handler completes.
+                var documents = Documents(next, redirected: true);
+                queue.TryEnqueue(() => Open(documents));
+            };
         var files = Documents(activation, redirected: false);
         if (files.Paths.Count == 0 && files.Warning is null)
             files = LaunchFiles.From(Environment.GetCommandLineArgs().Skip(1), Environment.CurrentDirectory);
