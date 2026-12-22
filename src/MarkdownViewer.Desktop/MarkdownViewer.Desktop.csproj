@@ -6,6 +6,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\MarkdownViewer.ico</ApplicationIcon>
     <AssemblyName>MarkdownViewer</AssemblyName>
+    <Company>Redrift16</Company>
     <RootNamespace>MarkdownViewer.Desktop</RootNamespace>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
@@ -23,7 +24,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <!-- Built from C:\Projects\CustomControls\TabViews. Pinned, as nuget.org is a source too. -->
-    <PackageReference Include="TabViews" Version="[1.0.0]" />
+    <PackageReference Include="Redrift16.TabViews" Version="[1.0.0]" />
     <ProjectReference Include="..\MarkdownViewer.Core\MarkdownViewer.Core.csproj" />
     <Content Include="..\..\output\renderer\index.html" Link="Reader\index.html"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

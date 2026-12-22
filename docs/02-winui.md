@@ -110,7 +110,7 @@ Windows App SDK를 올릴 때는 흐린 끌기 외관, 부모 `TabView` 기억, 
 ## 개발 환경과 빌드
 
 - **빌드 도구**는 .NET SDK 11.0.101(.NET 10 대상), Windows App SDK 2.7.0, Node.js와 npm입니다. Windows의 WinUI 3 빌드 도구와 Windows SDK가 필요합니다. 처음 한 번 프로젝트 루트에서 `npm ci`를 실행합니다.
-- **개인 라이브러리** `TabViews` 패키지는 nuget.org에 없습니다. 이 PC의 로컬 NuGet 소스 `C:\Projects\NuGet Packages`에서 복원합니다. 다른 PC에서 빌드하려면 이 패키지 파일이 있는 폴더를 NuGet 소스로 등록해야 합니다. MarkdownViewer의 커밋과 버전 태그에는 이 라이브러리의 소스가 들어 있지 않으며, 패키지의 DLL에 빌드 당시 소스가 있습니다.
+- **개인 라이브러리** `Redrift16.TabViews` 패키지는 nuget.org에 없습니다. 이 PC의 로컬 NuGet 소스 `C:\Projects\NuGet Packages`에서 복원합니다. 다른 PC에서 빌드하려면 이 패키지 파일이 있는 폴더를 NuGet 소스로 등록해야 합니다. MarkdownViewer의 커밋과 버전 태그에는 이 라이브러리의 소스가 들어 있지 않으며, 패키지의 DLL에 빌드 당시 소스가 있습니다.
 - **솔루션 빌드**가 `npm run build:desktop`을 실행해 렌더러를 `output/renderer/index.html`로 만들고 앱의 `Reader` 폴더에 복사합니다. 렌더러 소스나 `design/*.css`가 바뀌었을 때만 다시 만듭니다.
 - **개발용 EXE**는 비패키지형으로 실행하며 Windows App SDK를 포함합니다. PC에 설치된 x64 .NET 10 Runtime과 WebView2 Runtime을 사용합니다.
 
