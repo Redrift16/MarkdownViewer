@@ -27,7 +27,8 @@ public sealed partial class DocumentTab : TabViewItem
 }
 
 // Drags a tab as Chrome does (44, 45): it follows the pointer in its strip while the others make way, tears
-// out into a window that follows the pointer, and drops into the tab strip of another window.
+// out into a window that follows the pointer, and drops into the tab strip of another window. The only tab of
+// a window has nothing to change places with, so it takes its window along at once (49).
 //
 // WinUI's own tear-out (TabView.CanTearOutTabs) asks for a window on every press of a tab and activates it,
 // which an app cannot prevent, so the reading window's shadow flickered on every click. It also draws no
@@ -60,6 +61,9 @@ internal sealed class TabDrag
     private MainWindow host;
     // The window that follows the pointer. It is kept, cloaked, while the tab is in a strip.
     private MainWindow? carrier;
+    // A strip that already lay under the pointer, behind the window, when the drag began. It takes the tab only
+    // after the pointer has been elsewhere: windows on top of each other would otherwise merge at once (49).
+    private MainWindow? behind;
     private bool floating, busy, raised;
     // A window appears, or gives way to the one its tab went to, once the tab has been drawn there.
     private int framesToSettle;
@@ -83,13 +87,17 @@ internal sealed class TabDrag
         if (!args.GetCurrentPoint(tab).Properties.IsLeftButtonPressed) { pressed = null; return; }
         GetCursorPos(out var at);
         // The distance TabView itself waits for: twice the system's drag size.
-        if (Math.Abs(at.X - pressedAt.X) <= 2 * GetSystemMetrics(SM_CXDRAG)
-            && Math.Abs(at.Y - pressedAt.Y) <= 2 * GetSystemMetrics(SM_CYDRAG)) return;
+        int slackX = 2 * GetSystemMetrics(SM_CXDRAG), slackY = 2 * GetSystemMetrics(SM_CYDRAG);
+        int movedX = at.X - pressedAt.X, movedY = at.Y - pressedAt.Y;
+        if (Math.Abs(movedX) <= slackX && Math.Abs(movedY) <= slackY) return;
         pressed = null;
         if (tab.Tag is not DocumentView view || !view.Owner.TabsShown) return;
         tab.ReleasePointerCaptures();
         if (!view.Owner.Strip.CapturePointer(args.Pointer)) return;
-        current = new TabDrag(view);
+        // A window sets off from where it stands instead of making up for the distance waited for.
+        var held = view.Owner.Strip.TabItems.Count > 1 ? pressedAt : new PointInt32(
+            pressedAt.X + Math.Clamp(movedX, -slackX, slackX), pressedAt.Y + Math.Clamp(movedY, -slackY, slackY));
+        current = new TabDrag(view, held);
         current.Track();
     }
 
@@ -101,14 +109,14 @@ internal sealed class TabDrag
         return true;
     }
 
-    private TabDrag(DocumentView view)
+    private TabDrag(DocumentView view, PointInt32 held)
     {
         this.view = view;
         source = host = view.Owner;
         source.Strip.SelectedItem = tab;
-        var grab = source.FromScreen(pressedAt);
-        grabX = Math.Clamp((grab.X - Slot(tab, source)) / tab.ActualWidth, 0, 1);
-        grabY = Math.Clamp(grab.Y - tab.TransformToVisual(source.Strip).TransformPoint(default).Y, 0, tab.ActualHeight);
+        var grab = source.FromScreen(held);
+        grabX = (grab.X - Slot(tab, source)) / tab.ActualWidth;
+        grabY = grab.Y - tab.TransformToVisual(source.Strip).TransformPoint(default).Y;
         source.Strip.PointerMoved += PointerMoved;
         source.Strip.PointerReleased += PointerEnded;
         source.Strip.PointerCaptureLost += CaptureLost;
@@ -144,10 +152,12 @@ internal sealed class TabDrag
             GetCursorPos(out var at);
             if (floating)
             {
-                if (WindowUnder(at) is { } target && target.StripContains(at, 0)) Join(target, at);
+                var target = WindowUnder(at) is { } window && window.StripContains(at, 0) ? window : null;
+                if (target != behind) behind = null;
+                if (target is not null && behind is null) Join(target, at);
                 else Follow(at);
             }
-            else if (host.StripContains(at, LeaveDistance))
+            else if (host.Strip.TabItems.Count > 1 && host.StripContains(at, LeaveDistance))
             {
                 if (framesToLeave > 0) host.ShowNeighbor(null);
                 framesToLeave = 0;
@@ -202,12 +212,13 @@ internal sealed class TabDrag
         if (host.TabList is { } list && list.MinWidth != width) list.MinWidth = width;
     }
 
-    // Takes the tab out of its strip: the last tab takes its window along, another one gets a window of its own.
+    // Takes the tab out of its strip: the only tab takes its window along, another one gets a window of its own.
     private void Leave(PointInt32 at)
     {
         if (host.Strip.TabItems.Count == 1)
         {
             carrier = host;
+            if (WindowUnder(pressedAt) is { } window && window.StripContains(pressedAt, 0)) behind = window;
             carrier.RestoreForDrag();
         }
         else
@@ -230,11 +241,11 @@ internal sealed class TabDrag
             }
             if (framesToLeave > 1) return;
             framesToLeave = 0;
-            var window = carrier;
-            Hold(window);
+            var next = carrier;
+            Hold(next);
             MakeRoom(0);
             tab.Translation = default;
-            Rearrange(host, () => window.MoveHere(view, carried: true));
+            Rearrange(host, () => next.MoveHere(view, carried: true));
             framesToSettle = 2;
         }
         MakeRoom(0);
