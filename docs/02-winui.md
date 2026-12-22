@@ -55,7 +55,7 @@ Windows 앱의 구현 구조, 개발 환경, 빌드와 설치 절차를 관리�
 - `IsEnabled`는 바꾸지 않습니다. 1.0.7.0까지는 비활성 문서를 `IsEnabled = false`로 두어 탭을 바꿀 때마다 도구 모음이 비활성 외관에서 돌아오는 전환이 약 80ms 보였습니다.
 - 숨긴 문서의 WebView2는 `MemoryUsageTargetLevel.Low`로 둡니다. 탭 20개에서 실제 사용 메모리(작업 집합)가 약 3.4GB에서 1.1GB로 줄었고 전환 시 빈 화면은 생기지 않았습니다.
 
-탭 끌기는 직접 구현한 개인 라이브러리 `TabViews`가 맡습니다([50번](backlog.md#50-탭-끌기를-다른-앱에서도-쓰는-라이브러리로-분리)). 소스, 예제 앱, 사용법은 `C:\Projects\CustomControls\TabViews`에 있습니다. 1.0.12.0까지는 이 저장소의 `TabDrag.cs`에 있었습니다. 직접 구현한 이유는 다음과 같습니다([44번](backlog.md#44-탭을-누를-때-창-그림자가-떨림), [45번](backlog.md#45-탭-이동분리병합이-chrome처럼-자연스럽지-않음)). WinUI 기본 떼어내기(`CanTearOutTabs`)는 탭을 누를 때마다 다른 창을 요청해 활성화하고([microsoft-ui-xaml#10154](https://github.com/microsoft/microsoft-ui-xaml/issues/10154)) 앱에서 막을 수 없어, 누를 때마다 읽기 창의 그림자가 떨렸습니다. 끄는 탭도 포인터를 따라 그리지 않습니다. 1.0.9.0과 1.0.10.0은 탐색기식 끌어서 놓기(`CanDragTabs`)를 썼습니다.
+탭 끌기는 직접 구현한 개인 라이브러리 `TabViews`가 맡습니다([50번](backlog.md#50-탭-끌기를-다른-앱에서도-쓰는-라이브러리로-분리)). 소스, 예제 앱, 사용법은 [Redrift16/CustomControls](https://github.com/Redrift16/CustomControls) 저장소의 `TabViews` 폴더에 있습니다. 이 PC에서는 `C:\Projects\CustomControls\TabViews`입니다. 1.0.12.0까지는 이 저장소의 `TabDrag.cs`에 있었습니다. 직접 구현한 이유는 다음과 같습니다([44번](backlog.md#44-탭을-누를-때-창-그림자가-떨림), [45번](backlog.md#45-탭-이동분리병합이-chrome처럼-자연스럽지-않음)). WinUI 기본 떼어내기(`CanTearOutTabs`)는 탭을 누를 때마다 다른 창을 요청해 활성화하고([microsoft-ui-xaml#10154](https://github.com/microsoft/microsoft-ui-xaml/issues/10154)) 앱에서 막을 수 없어, 누를 때마다 읽기 창의 그림자가 떨렸습니다. 끄는 탭도 포인터를 따라 그리지 않습니다. 1.0.9.0과 1.0.10.0은 탐색기식 끌어서 놓기(`CanDragTabs`)를 썼습니다.
 
 `TabView`는 탭 배치와 너비, 선택, 스크롤 단추, 기본 단축키(`CanReorderTabs`의 `Alt+Shift+←/→`)를 맡습니다. `CanDragTabs`와 `CanTearOutTabs`는 끕니다. `MainWindow`는 `ITabWindow`를 구현해 새 창 만들기, 문서 옮기기, 다음 문서 먼저 보이기, 끌기가 끝난 뒤의 렌더링을 맡습니다. 라이브러리와 앱이 함께 처리하는 것은 다음과 같습니다.
 

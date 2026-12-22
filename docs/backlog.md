@@ -203,6 +203,8 @@
 - **앱** — 실행 파일의 회사 이름을 `Redrift16`으로 합니다. 앱 이름과 MSIX 패키지 ID는 `MarkdownViewer` 그대로입니다. 패키지 ID를 바꾸면 Windows가 다른 앱으로 취급해 업데이트되지 않습니다. 설치본의 게시자는 1.0.7.0부터 `Redrift16`입니다.
 - **제외** — 기존 라이브러리 `Buttons`와 `RichEditControls`는 바꾸지 않습니다.
 
+**결정 (사용자, 2026년 12월 23일)** — `TabViews`만의 저장소 대신 `C:\Projects\CustomControls` 전체를 공개 저장소 [Redrift16/CustomControls](https://github.com/Redrift16/CustomControls)로 관리합니다. 근거: "TabViews를 포함한 여러 다른 컨트롤들도 넣으려고 하는데". `Buttons`와 `RichEditControls`의 패키지 이름도 `Redrift16.*`으로 바꿉니다. 앞의 별도 저장소 결정과 두 라이브러리를 바꾸지 않는다는 결정을 대신합니다. `TabViews`의 이전 Git 이력은 사용자 요청으로 지웠으므로 위의 커밋 `6daa0a9`는 더 이상 없습니다. 1.0.0 소스는 새 저장소의 커밋 `5d6ef2a`에 있습니다.
+
 **진행 결과 (2026년 12월 22일, 구현과 검증)** — `C:\Projects\CustomControls\TabViews`에 라이브러리, 예제 앱, 한국어 사용법(`README.md`)을 만들고 `TabViews` 1.0.0 패키지를 로컬 소스에 넣었습니다. MarkdownViewer는 `TabDrag.cs`와 `MainWindow`의 관련 코드를 지우고 이 패키지를 씁니다.
 
 - **구현 선택 (AI)** — 앱은 창에 `ITabWindow`를 구현하고 `TabStrip`을 만들며, 탭으로 `MovableTab`을 씁니다. 창 생성, 문서 옮기기, 끌기가 끝난 뒤의 렌더링만 앱이 맡습니다. 기각한 방식: `TabView`를 상속한 새 컨트롤(기본 스타일을 따로 등록해야 하고 창 이동까지 맡기 어색함), 창의 기반 클래스(앱의 창 상속 구조를 제한함).
