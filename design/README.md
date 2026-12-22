@@ -1,8 +1,8 @@
 # MarkdownViewer 독서 화면 비교
 
-[비교 화면 열기](index.html) · [프로젝트 개요](../README.md) · [1단계 기준](../docs/01-design.md)
+[프로젝트 개요](../README.md) · [1단계 기준](../docs/01-design.md)
 
-탐색기에서 `design/index.html`을 더블클릭하세요. 브라우저에서 바로 **01. 스터디 가입 요청 제한 실험** 전문이 열립니다. 문서, 글꼴, CSS, 스크립트, 그래프가 HTML 한 파일에 들어 있습니다. 이 파일은 개인용이며 위치를 옮겨도 서버나 인터넷 연결 없이 읽을 수 있습니다.
+[재생성](#재생성) 절차로 만든 `design/index.html`을 탐색기에서 더블클릭하세요. 브라우저에서 바로 **01. 스터디 가입 요청 제한 실험** 전문이 열립니다. 문서, 글꼴, CSS, 스크립트, 그래프가 HTML 한 파일에 들어 있습니다. 이 파일은 개인용이며 위치를 옮겨도 서버나 인터넷 연결 없이 읽을 수 있습니다.
 
 ## 비교해 보기
 
@@ -44,7 +44,7 @@
 Windows 프로젝트 루트에서 PowerShell로 실행합니다. 이 기록은 Node.js 26.7.0과 npm 11.19.0 환경을 기준으로 합니다. 처음에만 패키지를 내려받습니다. 확인용 브라우저는 PC에 설치된 Chrome 또는 Edge를 사용합니다.
 
 ```powershell
-npm ci --ignore-scripts --no-audit --no-fund --cache .npm-cache
+npm ci --ignore-scripts --no-audit --no-fund
 npm run check
 npm run build
 npm run verify
@@ -83,10 +83,10 @@ npm run verify -- --edge
 
 | 창 크기 | 도입부 비교 | 5.2절 비교 |
 |---|---|---|
-| 1440 × 900 | [첫 화면](../output/playwright/1440-start.png) | [코드와 설명](../output/playwright/1440-code.png) |
-| 1024 × 768 | [첫 화면](../output/playwright/1024-start.png) | [코드와 설명](../output/playwright/1024-code.png) |
-| 720 × 900 | [첫 화면](../output/playwright/720-start.png) | [코드와 설명](../output/playwright/720-code.png) |
+| 1440 × 900 | `1440-start.png` | `1440-code.png` |
+| 1024 × 768 | `1024-start.png` | `1024-code.png` |
+| 720 × 900 | `720-start.png` | `720-code.png` |
 
-[Chrome 측정값](../output/playwright/results.json) · [Edge 측정값](../output/playwright/edge/results.json) · [설정](../output/playwright/settings-dark.png) · [그래프 확대](../output/playwright/expanded.png)
+캡처와 측정값(`results.json`), 설정(`settings-dark.png`)과 그래프 확대(`expanded.png`) 화면은 `npm run verify`가 `output/playwright/`에 만듭니다. Edge 결과는 그 아래 `edge/`에 있습니다. 개인용이라 Git에서 제외하며, 설치 파일을 만들 때 `output/`과 함께 정리되므로 필요하면 다시 만듭니다.
 
 **확인 범위의 한계** — Windows 클립보드의 기존 내용을 보호하기 위해 실제 시스템 붙여넣기는 시험하지 않았습니다. 모든 절의 모든 글자를 육안으로 대조한 것은 아닙니다. 다른 PC의 DPI, 장시간 사용감, WinUI 3와 WebView2 동작은 미확인입니다. 660px 미만에서는 목차와 설정이 임시로 본문 위에 열립니다. 읽기 위치와 설정의 재실행 간 저장은 이후 앱 단계에서 진행합니다.
