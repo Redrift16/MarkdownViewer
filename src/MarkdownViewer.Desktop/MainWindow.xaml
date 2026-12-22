@@ -21,17 +21,13 @@
              the icon is its header and the drag region with the caption inset is its footer,
              so its bottom border runs under both and the selected tab opens into the command bar. -->
         <Grid x:Name="ReaderTitleBar" Loaded="TitleBarLoaded">
-            <!-- Tabs are dragged by TabDrag, not by TabView (44, 45). CanReorderTabs keeps Alt+Shift+arrow reordering. -->
-            <TabView x:Name="Tabs" CanDragTabs="False" CanReorderTabs="True"
-                     AutomationProperties.Name="문서 탭" AddTabButtonClick="AddClicked"
+            <!-- TabStrip drags the tabs and adds the footer that moves the window (50). -->
+            <TabView x:Name="Tabs" AutomationProperties.Name="문서 탭" AddTabButtonClick="AddClicked"
                      TabCloseRequested="TabCloseRequested" SelectionChanged="SelectionChanged">
                 <TabView.TabStripHeader>
                     <Image x:Name="TabIcon" Source="ms-appx:///Assets/Square44x44Logo.png" Width="20" Height="20"
                            Margin="12,8,6,0" VerticalAlignment="Center" AutomationProperties.Name="MarkdownViewer"/>
                 </TabView.TabStripHeader>
-                <TabView.TabStripFooter>
-                    <Grid x:Name="TabFiller" Background="Transparent"/>
-                </TabView.TabStripFooter>
             </TabView>
             <Grid x:Name="SingleTitleBar" Height="40" ColumnDefinitions="Auto,*,Auto,Auto" Visibility="Collapsed">
                 <Image x:Name="SingleIcon" Source="ms-appx:///Assets/Square44x44Logo.png" Width="20" Height="20"

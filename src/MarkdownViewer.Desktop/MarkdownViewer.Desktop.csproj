@@ -22,6 +22,8 @@
     <Content Include="Assets\*.png;Assets\*.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <!-- Built from C:\Projects\CustomControls\TabViews. Pinned, as nuget.org is a source too. -->
+    <PackageReference Include="TabViews" Version="[1.0.0]" />
     <ProjectReference Include="..\MarkdownViewer.Core\MarkdownViewer.Core.csproj" />
     <Content Include="..\..\output\renderer\index.html" Link="Reader\index.html"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

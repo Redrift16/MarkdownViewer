@@ -43,7 +43,7 @@ Windows 앱의 구현 구조, 개발 환경, 빌드와 설치 절차를 관리�
 
 [WinUI Gallery의 TabView 제목 표시줄 예제](https://github.com/microsoft/WinUI-Gallery)처럼 `TabView`가 제목 표시줄 전체 너비를 차지합니다. 앱 아이콘은 `TabStripHeader`, 창 끌기 영역과 캡션 단추 여백은 `TabStripFooter`에 둡니다. 탭 띠의 기본 아래 경계선이 아이콘과 캡션 단추 아래까지 이어지고, 캡션 단추는 기본 높이(`Standard`)로 40px 탭 띠 위쪽에 놓입니다. 문서 도구 모음의 배경은 선택한 탭과 같은 `TabViewItemHeaderBackgroundSelected` 리소스를 사용해 선택한 탭이 도구 모음으로 이어집니다. 탭 보기를 끄거나 확장 보기에서는 같은 높이의 단일 제목 줄을 표시합니다. 탭 띠의 `+`와 `Ctrl+T`는 시작 화면 탭을 추가합니다([39번](backlog.md#39-새-탭-단추로-시작-화면-열기)).
 
-바닥글의 최소 너비는 캡션 단추 너비에 46px을 더한 값이라, 탭이 넘쳐도 창을 끌 자리가 남습니다. 탭이 넘칠 때는 `MainWindow`가 다음을 보완합니다([48번](backlog.md#48-탭이-넘칠-때-탭과-끌기-영역이-제자리를-벗어남)).
+바닥글의 최소 너비는 캡션 단추 너비에 46px을 더한 값이라, 탭이 넘쳐도 창을 끌 자리가 남습니다. 탭이 넘칠 때는 `TabViews` 라이브러리의 `TabStrip`이 다음을 보완합니다([48번](backlog.md#48-탭이-넘칠-때-탭과-끌기-영역이-제자리를-벗어남)).
 
 - **바닥글 측정** — `TabView`는 바닥글이 마지막으로 측정된 폭만 예약하므로, 탭이 먼저 띠를 채우면 0에서 벗어나지 못합니다. 최소 너비를 정할 때 탭 띠를 넓게 한 번 측정합니다.
 - **끌기 영역 갱신** — `SetTitleBar`의 영역은 요소의 위치만 바뀌면 갱신되지 않습니다. 탭 띠 크기가 바뀔 때 다시 지정합니다.
@@ -55,18 +55,18 @@ Windows 앱의 구현 구조, 개발 환경, 빌드와 설치 절차를 관리�
 - `IsEnabled`는 바꾸지 않습니다. 1.0.7.0까지는 비활성 문서를 `IsEnabled = false`로 두어 탭을 바꿀 때마다 도구 모음이 비활성 외관에서 돌아오는 전환이 약 80ms 보였습니다.
 - 숨긴 문서의 WebView2는 `MemoryUsageTargetLevel.Low`로 둡니다. 탭 20개에서 실제 사용 메모리(작업 집합)가 약 3.4GB에서 1.1GB로 줄었고 전환 시 빈 화면은 생기지 않았습니다.
 
-탭 끌기는 [`TabDrag.cs`](../src/MarkdownViewer.Desktop/TabDrag.cs)에서 직접 구현합니다([44번](backlog.md#44-탭을-누를-때-창-그림자가-떨림), [45번](backlog.md#45-탭-이동분리병합이-chrome처럼-자연스럽지-않음)). WinUI 기본 떼어내기(`CanTearOutTabs`)는 탭을 누를 때마다 다른 창을 요청해 활성화하고([microsoft-ui-xaml#10154](https://github.com/microsoft/microsoft-ui-xaml/issues/10154)) 앱에서 막을 수 없어, 누를 때마다 읽기 창의 그림자가 떨렸습니다. 끄는 탭도 포인터를 따라 그리지 않습니다. 1.0.9.0과 1.0.10.0은 탐색기식 끌어서 놓기(`CanDragTabs`)를 썼습니다.
+탭 끌기는 직접 구현한 개인 라이브러리 `TabViews`가 맡습니다([50번](backlog.md#50-탭-끌기를-다른-앱에서도-쓰는-라이브러리로-분리)). 소스, 예제 앱, 사용법은 `C:\Projects\CustomControls\TabViews`에 있습니다. 1.0.12.0까지는 이 저장소의 `TabDrag.cs`에 있었습니다. 직접 구현한 이유는 다음과 같습니다([44번](backlog.md#44-탭을-누를-때-창-그림자가-떨림), [45번](backlog.md#45-탭-이동분리병합이-chrome처럼-자연스럽지-않음)). WinUI 기본 떼어내기(`CanTearOutTabs`)는 탭을 누를 때마다 다른 창을 요청해 활성화하고([microsoft-ui-xaml#10154](https://github.com/microsoft/microsoft-ui-xaml/issues/10154)) 앱에서 막을 수 없어, 누를 때마다 읽기 창의 그림자가 떨렸습니다. 끄는 탭도 포인터를 따라 그리지 않습니다. 1.0.9.0과 1.0.10.0은 탐색기식 끌어서 놓기(`CanDragTabs`)를 썼습니다.
 
-`TabView`는 탭 배치와 너비, 선택, 스크롤 단추, 기본 단축키(`CanReorderTabs`의 `Alt+Shift+←/→`)를 맡습니다. `CanDragTabs`와 `CanTearOutTabs`는 끕니다. 앱이 처리하는 것은 다음과 같습니다.
+`TabView`는 탭 배치와 너비, 선택, 스크롤 단추, 기본 단축키(`CanReorderTabs`의 `Alt+Shift+←/→`)를 맡습니다. `CanDragTabs`와 `CanTearOutTabs`는 끕니다. `MainWindow`는 `ITabWindow`를 구현해 새 창 만들기, 문서 옮기기, 다음 문서 먼저 보이기, 끌기가 끝난 뒤의 렌더링을 맡습니다. 라이브러리와 앱이 함께 처리하는 것은 다음과 같습니다.
 
-- **끌기 시작** — `TabViewItem`은 누른 포인터가 움직이면 스스로 흐린 외관으로 바뀝니다. 그래서 이동 처리만 재정의한 `DocumentTab`을 씁니다. `App.xaml`에 이 형식의 빈 스타일을 두어야 XAML이 기본 `TabViewItem` 스타일을 적용합니다. 터치는 제외합니다.
+- **끌기 시작** — `TabViewItem`은 누른 포인터가 움직이면 스스로 흐린 외관으로 바뀝니다. 그래서 이동 처리만 재정의한 `MovableTab`을 씁니다. 라이브러리의 `Themes/Generic.xaml`에 이 형식의 빈 스타일이 있어야 XAML이 기본 `TabViewItem` 스타일을 적용합니다. 터치는 제외합니다.
 - **포인터와 창 이동** — 끌기를 시작한 창의 `TabView`가 끝까지 포인터를 캡처합니다. 이미 앱이 받은 누름은 Windows 창 이동 루프로 넘어가지 않으므로 창을 `AppWindow.Move`로 옮깁니다. 따라서 탭으로 끄는 창에는 Windows 스냅이 적용되지 않습니다.
 - **탭 띠 안** — 끄는 탭은 `Translation`으로 포인터를 따라가고, 이웃 탭은 애니메이션으로 비켜 줍니다. 항목 순서는 놓거나 스크롤할 때 바꿉니다. 선택과 포커스를 지키려고 끄는 탭 대신 이웃 탭을 옮깁니다. 마지막 자리보다 오른쪽으로 끌면 목록의 `MinWidth`를 늘려 `+` 단추를 밉니다.
 - **분리와 병합** — 탭이 여러 개면 새 창을 DWM 가림(`DWMWA_CLOAK`) 상태로 만들고, 탭이 그려진 뒤 보여 줍니다. 탭이 하나면 끌기 시작부터 창 자체를 옮기고, 시작할 때 이미 포인터 아래에 겹쳐 있던 탭 띠에는 한 번 벗어났다가 돌아와야 합칩니다([49번](backlog.md#49-탭이-하나뿐인-창을-탭으로-끌-때-창이-튐)). WebView2는 닫히는 즉시 사라지지만 XAML은 한두 프레임 늦게 그려지므로, 남는 창에서 다음에 보일 문서를 먼저 표시한 뒤 탭을 옮깁니다. 병합할 창은 포인터 아래에서 맨 위에 보이는 창입니다.
-- **창마다 새 탭** — `TabViewItem`은 처음 들어간 `TabView`를 계속 부모로 기억해 화살표 키와 닫기 요청을 그쪽으로 보냅니다. 그 창이 닫혔으면 앱이 강제 종료됩니다. 바꾸는 공개 API가 없어, 창 사이로 옮길 때마다 `DocumentView.RenewTab`으로 탭을 새로 만듭니다.
+- **창마다 새 탭** — `TabViewItem`은 처음 들어간 `TabView`를 계속 부모로 기억해 화살표 키와 닫기 요청을 그쪽으로 보냅니다. 그 창이 닫혔으면 앱이 강제 종료됩니다. 바꾸는 공개 API가 없어, 창 사이로 옮길 때마다 `MovableTab.Renew`로 탭을 새로 만듭니다.
 - **끄는 동안 다시 렌더링하지 않음** — WebView2 컨트롤러는 만들어진 창에 묶여 있어, 창을 옮긴 탭은 WebView2를 새로 만들어야 합니다. 끄는 동안 옮겨진 탭은 WebView2를 닫은 채 빈 배경과 **다시 불러오기** 단추만 보이고, 끌기가 끝나면 렌더링합니다. 탭을 모두 내준 창도 이때 닫습니다.
 
-Windows App SDK를 올릴 때는 흐린 끌기 외관, 부모 `TabView` 기억, 목록의 `MinWidth`에 따른 `+` 단추 위치를 다시 확인합니다. 모두 문서화되지 않은 동작입니다.
+Windows App SDK를 올릴 때는 흐린 끌기 외관, 부모 `TabView` 기억, 목록의 `MinWidth`에 따른 `+` 단추 위치를 다시 확인합니다. 모두 문서화되지 않은 동작입니다. 라이브러리 버전을 올릴 때는 `MarkdownViewer.Desktop.csproj`의 고정 버전도 함께 바꿉니다.
 
 문서 도구 모음(`CommandBar`)은 왼쪽 내용 영역에 읽기 스타일 드롭다운만, 오른쪽 기본 명령에 **목차**, **찾기**, **읽기 설정**, **확장**을 둡니다(`AppBarButton`). **열기**, **최근 ▸**, **편집기로 열기 ▸**는 더보기(`…`) 메뉴 맨 위에 차례로 있습니다([41번](backlog.md#41-도구-모음-왼쪽과-오른쪽-단추의-유형이-다름)). 확장 보기를 끄는 제목 표시줄 단추는 **기본 보기**입니다([40번](backlog.md#40-도구-모음-배치와-문구-정리)).
 
@@ -110,6 +110,7 @@ Windows App SDK를 올릴 때는 흐린 끌기 외관, 부모 `TabView` 기억, 
 ## 개발 환경과 빌드
 
 - **빌드 도구**는 .NET SDK 11.0.101(.NET 10 대상), Windows App SDK 2.7.0, Node.js와 npm입니다. Windows의 WinUI 3 빌드 도구와 Windows SDK가 필요합니다. 처음 한 번 프로젝트 루트에서 `npm ci`를 실행합니다.
+- **개인 라이브러리** `TabViews` 패키지는 nuget.org에 없습니다. 이 PC의 로컬 NuGet 소스 `C:\Projects\NuGet Packages`에서 복원합니다. 다른 PC에서 빌드하려면 이 패키지 파일이 있는 폴더를 NuGet 소스로 등록해야 합니다. MarkdownViewer의 커밋과 버전 태그에는 이 라이브러리의 소스가 들어 있지 않으며, 패키지의 DLL에 빌드 당시 소스가 있습니다.
 - **솔루션 빌드**가 `npm run build:desktop`을 실행해 렌더러를 `output/renderer/index.html`로 만들고 앱의 `Reader` 폴더에 복사합니다. 렌더러 소스나 `design/*.css`가 바뀌었을 때만 다시 만듭니다.
 - **개발용 EXE**는 비패키지형으로 실행하며 Windows App SDK를 포함합니다. PC에 설치된 x64 .NET 10 Runtime과 WebView2 Runtime을 사용합니다.
 

@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Windows.Storage.Pickers;
+using TabViews;
 using Windows.System;
 
 namespace MarkdownViewer.Desktop;
@@ -24,17 +25,10 @@ public sealed partial class DocumentView : UserControl
     private int request;
 
     internal MainWindow Owner { get; set; }
-    internal TabViewItem Tab { get; private set; } = new DocumentTab { Header = "시작" };
+    internal MovableTab Tab { get; private set; } = new() { Header = "시작" };
 
-    // A TabViewItem keeps sending its arrow keys and close requests to the first TabView it was in, and fails
-    // once that window has closed. No public API changes this, so another window gets a tab of its own.
-    internal void RenewTab()
-    {
-        var old = Tab;
-        Tab = new DocumentTab { Header = old.Header, Tag = this };
-        ToolTipService.SetToolTip(Tab, ToolTipService.GetToolTip(old));
-        old.Tag = null;
-    }
+    // A tab cannot be used in a second window.
+    internal void RenewTab() => Tab = Tab.Renew();
     internal bool IsFocusedMode => focused;
     internal bool IsEmpty => current is null && !opening;
     internal string? Filename => current?.Filename;

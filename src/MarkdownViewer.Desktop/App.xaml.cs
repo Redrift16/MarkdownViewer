@@ -158,13 +158,6 @@ public partial class App : Application
         if (Windows.Count == 0 && app.saveTimer.IsEnabled) app.Save();
     }
 
-    // After a tab drag ends, render the tabs that waited while carried and close the windows they left.
-    internal static void FinishCarry()
-    {
-        foreach (var window in Windows.ToArray()) window.ResumeParked();
-        foreach (var window in Windows.ToArray()) window.CloseIfEmpty();
-    }
-
     private void Save()
     {
         saveTimer.Stop();

@@ -5,13 +5,14 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System.Runtime.InteropServices;
+using TabViews;
 using Windows.Graphics;
 using Windows.System;
 using Windows.UI;
 
 namespace MarkdownViewer.Desktop;
 
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, ITabWindow
 {
     internal DocumentView? Selected => (Tabs.SelectedItem as TabViewItem)?.Tag as DocumentView;
     internal IEnumerable<DocumentView> Views => Documents.Children.Cast<DocumentView>();
@@ -19,17 +20,13 @@ public sealed partial class MainWindow : Window
     private bool closed;
     private bool ShowTabs => App.Settings.UseTabs && Selected?.IsFocusedMode != true;
 
-    // What a tab drag (TabDrag) needs of the windows it passes through.
-    internal TabView Strip => Tabs;
-    internal bool TabsShown => ShowTabs;
-    internal bool IsClosed => closed;
-    internal nint Handle { get; }
+    // Drags tabs along the strip and between windows, and keeps the strip clear of the caption buttons (50).
+    private readonly TabStrip strip;
 
     public MainWindow()
     {
         InitializeComponent();
-        Handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        ExtendsContentIntoTitleBar = true;
+        strip = new TabStrip(this, Tabs);
         // Caption buttons of the standard height sit in the 40 px tab strip, as in Notepad and Terminal.
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "MarkdownViewer.ico"));
@@ -50,7 +47,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             closed = true;
-            TabDrag.Finish();
+            TabStrip.EndDrag();
             if (Root.XamlRoot is { } root) root.Changed -= RootChanged;
             foreach (var view in Views.ToArray()) view.ShutDown();
             App.Closed(this);
@@ -83,7 +80,7 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
             presenter.Restore(true);
         Activate();
-        if (!SetForegroundWindow(Handle))
+        if (!SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)))
             AppWindow.MoveInZOrderAtTop();
     }
 
@@ -149,21 +146,6 @@ public sealed partial class MainWindow : Window
     {
         Root.XamlRoot.Changed += RootChanged;
         LayoutTitleBar();
-        if (Tabs.TabItems.Count > 1) Tabs.SelectionChanged += RevealFirstSelection;
-        // The window follows its drag area when that changes size, not when it only moves, as it does while tabs
-        // overflow. The old place would stay, over the tabs of a wider window (48).
-        Tabs.SizeChanged += (_, _) => { if (!closed && dragRegion is { } region) SetTitleBar(region); };
-    }
-
-    // Tabs added before the first layout: TabView selects the right one only after it has loaded, and scrolls to
-    // it before the last tabs have their final width, one tab short (48).
-    private void RevealFirstSelection(object sender, SelectionChangedEventArgs args)
-    {
-        Tabs.SelectionChanged -= RevealFirstSelection;
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (!closed && Tabs.SelectedItem is { } selected && TabList is ListViewBase list) list.ScrollIntoView(selected);
-        });
     }
 
     private void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => LayoutTitleBar();
@@ -178,50 +160,23 @@ public sealed partial class MainWindow : Window
             if (presenter.PreferredMinimumWidth != width) presenter.PreferredMinimumWidth = width;
             if (presenter.PreferredMinimumHeight != height) presenter.PreferredMinimumHeight = height;
         }
-        // Keep tabs clear of the caption buttons, and keep one caption button's width (46 px) to drag the
-        // window by even when tabs overflow, as File Explorer does. TabView reserves the footer's desired width.
-        double right = Math.Ceiling(AppWindow.TitleBar.RightInset / scale), left = Math.Ceiling(AppWindow.TitleBar.LeftInset / scale);
-        CaptionInset.Width = right;
-        if (TabFiller.MinWidth != right + DragWidth)
-        {
-            TabFiller.MinWidth = right + DragWidth;
-            MeasureFooter();
-        }
+        double left = Math.Ceiling(AppWindow.TitleBar.LeftInset / scale);
+        CaptionInset.Width = Math.Ceiling(AppWindow.TitleBar.RightInset / scale);
         TabIcon.Margin = new Thickness(12 + left, TabIcon.Margin.Top, 6, 0);
         SingleIcon.Margin = new Thickness(12 + left, 0, 6, 0);
     }
-
-    // TabView reserves the width the footer got when it was last measured. Tabs that already overflow leave it
-    // next to none, and it never recovers (48). Measure the strip once with room for every tab.
-    private void MeasureFooter()
-    {
-        Tabs.Width = Tabs.ActualWidth + Tabs.TabItems.Count * WidestTab + TabFiller.MinWidth;
-        Tabs.UpdateLayout();
-        Tabs.ClearValue(FrameworkElement.WidthProperty);
-        Tabs.UpdateLayout();
-    }
-
-    // TabView's TabViewItemMaxWidth.
-    private const double WidestTab = 240;
-    private const double DragWidth = 46;
-    private UIElement? dragRegion;
 
     internal void UpdateTitle()
     {
         var active = Selected;
         var filename = active?.Filename;
         Title = filename is null ? "MarkdownViewer" : filename + " — MarkdownViewer";
-        Tabs.Visibility = ShowTabs ? Visibility.Visible : Visibility.Collapsed;
+        if (!ShowTabs && strip.IsVisible) SetTitleBar(SingleTitle);
+        strip.IsVisible = ShowTabs;
         SingleTitleBar.Visibility = ShowTabs ? Visibility.Collapsed : Visibility.Visible;
         SingleTitle.Text = App.Settings.UseTabs ? "" : filename ?? "MarkdownViewer";
         FocusMore.Visibility = ExitFocus.Visibility = active?.IsFocusedMode == true
             ? Visibility.Visible : Visibility.Collapsed;
-        UIElement next = ShowTabs ? TabFiller : SingleTitle;
-        if (dragRegion != next)
-        {
-            dragRegion = next;
-            SetTitleBar(next);
-        }
     }
 
     private void FocusMoreClicked(object sender, RoutedEventArgs args) => Selected?.ShowFocusMenu(FocusMore);
@@ -247,7 +202,7 @@ public sealed partial class MainWindow : Window
 
     internal void CloseTab(DocumentView view)
     {
-        TabDrag.Finish();
+        TabStrip.EndDrag();
         if (Tabs.TabItems.Count == 1) { Close(); return; }
         Remove(view);
         view.ShutDown();
@@ -255,7 +210,7 @@ public sealed partial class MainWindow : Window
 
     private void DocumentKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (sender.Key == VirtualKey.Escape && TabDrag.Finish()) args.Handled = true;
+        if (sender.Key == VirtualKey.Escape && TabStrip.EndDrag()) args.Handled = true;
         else if (App.Settings.UseTabs && sender.Key is VirtualKey.T or VirtualKey.W or VirtualKey.Tab or VirtualKey.F4)
         {
             args.Handled = true;
@@ -279,128 +234,34 @@ public sealed partial class MainWindow : Window
         Selected?.FocusDocument();
     }
 
-    // Shows the page of the tab that TabView will select once this one is gone, or the selected page again.
-    internal void ShowNeighbor(DocumentView? leaving)
+    TabStrip ITabWindow.Strip => strip;
+    ITabWindow ITabWindow.CreateWindow() => new MainWindow();
+
+    MovableTab ITabWindow.ReceiveTab(MovableTab tab, int index)
     {
-        int index = leaving is null ? -1 : Tabs.TabItems.IndexOf(leaving.Tab);
-        var next = index < 0 ? Tabs.SelectedItem : Tabs.TabItems[index + 1 < Tabs.TabItems.Count ? index + 1 : index - 1];
-        if ((next as TabViewItem)?.Tag is not DocumentView shown) return;
-        foreach (var view in Views) view.SetActive(view == shown);
+        var view = (DocumentView)tab.Tag;
+        MoveHere(view, index, carried: true);
+        return view.Tab;
+    }
+
+    // The page of the tab that is selected next, before the dragged one leaves.
+    void ITabWindow.ShowPage(MovableTab tab)
+    {
+        foreach (var view in Views) view.SetActive(view.Tab == tab);
     }
 
     // While a tab is dragged between windows its page is not rendered in each window it passes through: it
     // waits on a blank background and is rendered once, when the drag ends.
-    internal void ResumeParked()
+    void ITabWindow.DragEnded()
     {
         if (closed) return;
         foreach (var view in Views) view.Resume();
     }
 
-    // A window whose tabs were all dragged away stays open until the drag ends: it may be holding the
-    // pointer, and a tab pulled out again is carried in it.
-    internal void CloseIfEmpty()
+    private void CloseIfEmpty()
     {
         if (!closed && Tabs.TabItems.Count == 0) Close();
     }
-
-    private double PixelScale => Root.XamlRoot?.RasterizationScale ?? GetDpiForWindow(Handle) / 96.0;
-
-    // The tab strip fills the title bar from the top left corner of the client area.
-    internal Windows.Foundation.Point FromScreen(PointInt32 point)
-    {
-        ScreenToClient(Handle, ref point);
-        return new(point.X / PixelScale, point.Y / PixelScale);
-    }
-
-    internal double StripEnd => Tabs.ActualWidth - CaptionInset.Width;
-
-    internal bool StripContains(PointInt32 screen, double above)
-    {
-        var point = FromScreen(screen);
-        return point.X >= 0 && point.X < StripEnd
-            && point.Y >= -above && point.Y < Tabs.ActualHeight + above;
-    }
-
-    private ItemsControl? tabList;
-
-    // The list inside TabView, reached from a tab it holds. A window made for a drag has none yet, so it is
-    // given a blank tab for a moment.
-    internal ItemsControl? TabList
-    {
-        get
-        {
-            if (tabList is not null) return tabList;
-            if (Tabs.TabItems.FirstOrDefault() is TabViewItem tab) return tabList = ItemsControl.ItemsControlFromItemContainer(tab);
-            var blank = new TabViewItem();
-            Tabs.TabItems.Add(blank);
-            Tabs.UpdateLayout();
-            tabList = ItemsControl.ItemsControlFromItemContainer(blank);
-            Tabs.TabItems.Remove(blank);
-            return tabList;
-        }
-    }
-
-    // Where tabs of this width can be seen. When they overflow, TabView puts a scroll button at each end.
-    internal (double Left, double Right) StripViewport(double width)
-    {
-        if (TabList is not { } list) return (0, Tabs.ActualWidth);
-        double left = list.TransformToVisual(Tabs).TransformPoint(default).X, right = left + list.ActualWidth;
-        return Tabs.TabItems.Count * width > list.ActualWidth + 1 ? (left + ScrollButton, right - ScrollButton) : (left, right);
-    }
-
-    private const double ScrollButton = 43;
-
-    // Moves the window so that a point of its strip is at a point of the screen.
-    internal void MoveTo(PointInt32 screen, double x, double y)
-    {
-        PointInt32 origin = default;
-        ClientToScreen(Handle, ref origin);
-        var window = AppWindow.Position;
-        PointInt32 next = new(screen.X - (origin.X - window.X) - (int)Math.Round(x * PixelScale),
-            screen.Y - (origin.Y - window.Y) - (int)Math.Round(y * PixelScale));
-        if (next != window) AppWindow.Move(next);
-    }
-
-    // The size to give a window torn out of this one: its size when it is not maximized.
-    internal SizeInt32 RestoredSize
-    {
-        get
-        {
-            var placement = new Placement { Length = Marshal.SizeOf<Placement>() };
-            if (AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Maximized }
-                || !GetWindowPlacement(Handle, ref placement)) return AppWindow.Size;
-            return new(placement.Right - placement.Left, placement.Bottom - placement.Top);
-        }
-    }
-
-    internal void RestoreForDrag()
-    {
-        SetTransitions(false);
-        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized } presenter) presenter.Restore();
-    }
-
-    // A cloaked window is not drawn and leaves the taskbar, but keeps its layout and the pointer it holds.
-    internal void SetCloak(bool value) => SetAttribute(DWMWA_CLOAK, value);
-    internal void SetTransitions(bool value) => SetAttribute(DWMWA_TRANSITIONS_FORCEDISABLED, !value);
-
-    private void SetAttribute(int attribute, bool value)
-    {
-        int data = value ? 1 : 0;
-        _ = DwmSetWindowAttribute(Handle, attribute, ref data, sizeof(int));
-    }
-
-    private const int DWMWA_TRANSITIONS_FORCEDISABLED = 3, DWMWA_CLOAK = 13;
-
-    private struct Placement
-    {
-        public int Length, Flags, Show, MinX, MinY, MaxX, MaxY, Left, Top, Right, Bottom;
-    }
-
-    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
-    [DllImport("user32.dll")] private static extern bool GetWindowPlacement(nint window, ref Placement placement);
-    [DllImport("user32.dll")] private static extern bool ScreenToClient(nint window, ref PointInt32 point);
-    [DllImport("user32.dll")] private static extern bool ClientToScreen(nint window, ref PointInt32 point);
-    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
 
     internal void MoveHere(DocumentView view, int index = int.MaxValue, bool carried = false)
     {
@@ -423,7 +284,7 @@ public sealed partial class MainWindow : Window
     {
         if (!App.Settings.UseTabs)
         {
-            TabDrag.Finish();
+            TabStrip.EndDrag();
             foreach (var other in Views.Where(v => v != Selected).ToArray())
             {
                 var window = new MainWindow();
