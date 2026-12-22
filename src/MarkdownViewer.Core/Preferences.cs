@@ -6,6 +6,7 @@ namespace MarkdownViewer.Core;
 public enum ReadingStyle { A, B, C, D, E, F }
 public enum DiagramMode { Auto, Curved, Orthogonal }
 public enum ColorMode { System, Light, Dark, Ivory }
+public enum WindowBackdrop { None, Mica, MicaAlt, Acrylic }
 
 public sealed record Typography(
     string Font = "sans", string Mono = "JetBrains", int Size = 17, int Code = 15,
@@ -42,6 +43,11 @@ public sealed class Preferences
     public bool WebImages { get; set; } = true;
     public bool AutoLoadWeb { get; set; }
     public bool UseTabs { get; set; } = true;
+    public WindowBackdrop Backdrop { get; set; } = WindowBackdrop.Mica;
+    // The body shows the backdrop through its theme color only when the window has a backdrop.
+    public bool BodyBackdrop { get; set; }
+    public int BodyOpacity { get; set; } = 50;
+    [JsonIgnore] public bool Translucent => Backdrop != WindowBackdrop.None && BodyBackdrop;
     public Dictionary<ReadingStyle, Typography> Profiles { get; init; } = [];
 
     [JsonIgnore]
@@ -65,7 +71,11 @@ public sealed class Preferences
         {
             var settings = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path), Format);
             if (settings is { Profiles: not null } && Enum.IsDefined(settings.Style) && Enum.IsDefined(settings.Theme))
+            {
+                if (!Enum.IsDefined(settings.Backdrop)) settings.Backdrop = WindowBackdrop.Mica;
+                if (settings.BodyOpacity is < 0 or > 100) settings.BodyOpacity = 50;
                 return settings;
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
         return new();

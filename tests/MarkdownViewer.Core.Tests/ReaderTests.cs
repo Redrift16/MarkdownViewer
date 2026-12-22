@@ -69,6 +69,39 @@ public sealed class ReaderTests
     }
 
     [TestMethod]
+    public void BackdropDefaultsAndRoundTrip()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid() + ".json");
+        try
+        {
+            // Settings written before the backdrop options keep the fixed Mica window and a solid body.
+            File.WriteAllText(path, """{"style":"A"}""");
+            var p = Preferences.Load(path);
+            Assert.AreEqual(WindowBackdrop.Mica, p.Backdrop);
+            Assert.IsFalse(p.BodyBackdrop);
+            Assert.AreEqual(50, p.BodyOpacity);
+            Assert.IsFalse(p.Translucent);
+            p.Backdrop = WindowBackdrop.Acrylic;
+            p.BodyBackdrop = true;
+            p.BodyOpacity = 0;
+            p.Save(path);
+            var read = Preferences.Load(path);
+            Assert.AreEqual(WindowBackdrop.Acrylic, read.Backdrop);
+            Assert.AreEqual(0, read.BodyOpacity);
+            Assert.IsTrue(read.Translucent);
+            // Without a backdrop the body stays solid, but the choice is kept for later.
+            read.Backdrop = WindowBackdrop.None;
+            Assert.IsFalse(read.Translucent);
+            Assert.IsTrue(read.BodyBackdrop);
+            File.WriteAllText(path, """{"style":"A","backdrop":"micaAlt","bodyOpacity":140}""");
+            read = Preferences.Load(path);
+            Assert.AreEqual(WindowBackdrop.MicaAlt, read.Backdrop);
+            Assert.AreEqual(50, read.BodyOpacity);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
     public void RoundTripAndIndependentReset()
     {
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid() + ".json");

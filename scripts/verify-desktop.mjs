@@ -27,6 +27,8 @@ try {
   const send = data=>page.evaluate(cmd=>window.chrome.webview.dispatchEvent(new MessageEvent('message',{data:cmd})),data)
   const last = kind=>page.evaluate(k=>window.messages.findLast(m=>m.kind===k),kind)
   assert.ok(await last('ready'))
+  // Without settings the page shows the app's own color, not the light theme (47).
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgba(0, 0, 0, 0)')
   assert.equal(await page.locator('#reader').evaluate(el=>getComputedStyle(el,'::before').content),'none')
   const state = {style:'A',theme:'light',focus:false,showToc:false,tocOnRight:false,profile:{
     size:17,code:15,width:800,fullWidth:false,gap:18,leading:1.8,font:'sans',mono:'JetBrains',numbers:false,wrap:false}}
@@ -70,11 +72,12 @@ try {
       assert.equal(await page.getAttribute('html','data-style'),style)
       assert.equal(await page.locator('#toc,#margin').filter({visible:true}).count(),0)
       assert.equal((await last('tocVisibility')).visible,false)
+      // With the contents on, they stay docked from 800 px and float over the page below it (33).
       await send({kind:'state',id:'one',state:{...state,style,profile,theme,showToc:true}})
-      assert.equal(await page.locator('#toc').isVisible(),width>=1120)
-      assert.equal((await last('tocVisibility')).visible,width>=1120)
+      assert.equal(await page.locator('#toc').isVisible(),true)
+      assert.equal((await last('tocVisibility')).visible,true)
+      assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('docked')),width>=800)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),style+' '+width)
-      if(width<1120) await send({kind:'toc',id:'one'})
       for (const focus of [false,true]) for (const tocOnRight of [false,true]) {
         await send({kind:'state',id:'one',state:{...state,style,profile,theme,focus,showToc:true,tocOnRight}})
         assert.equal((await last('tocVisibility')).visible,true)
@@ -85,19 +88,28 @@ try {
           JSON.stringify({style,width,tocOnRight,outline,body}))
         assert.ok(outline.x>=0 && outline.x+outline.width<=width)
       }
-      if(width<1120) {
+      if(width<800) {
+        // Choosing a heading keeps the floating contents open. Closing them asks the host to turn the setting off.
         await page.click('#contents > :first-child')
-        assert.equal((await last('tocVisibility')).visible,false)
-        await send({kind:'toc',id:'one'})
+        assert.equal(await page.isVisible('#toc'),true)
+        const toggles=await page.evaluate(()=>window.messages.filter(m=>m.kind==='toggle').length)
         await page.click('#tocClose')
-        assert.equal(await page.isVisible('#toc'),false)
+        assert.equal(await page.evaluate(()=>window.messages.filter(m=>m.kind==='toggle').length),toggles+1)
+        assert.equal((await last('toggle')).option,'toc')
       }
     }
   }
-  await send({kind:'toc',id:'one'})
-  assert.equal((await last('tocVisibility')).visible,true)
-  await page.click('#tocClose')
+  await send({kind:'state',id:'one',state:{...state,showToc:false}})
   assert.equal((await last('tocVisibility')).visible,false)
+  // The body backdrop makes the page and diagram colors translucent and leaves the floating panels solid (46).
+  await send({kind:'state',id:'one',state:{...state,theme:'ivory',backdrop:50}})
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'color(srgb 0.980392 0.960784 0.913725 / 0.5)')
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()),'#fffcf4')
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--diagram').trim()),'color-mix(in srgb, #fffcf4 50%, transparent)')
+  await send({kind:'state',id:'one',state:{...state,theme:'dark',backdrop:40}})
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.codebox')).backgroundColor),'color(srgb 0.0941176 0.12549 0.180392 / 0.4)')
+  await send({kind:'state',id:'one',state})
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(255, 255, 255)')
   await page.locator('#reader .image [data-action=expand]').click()
   await page.click('#detail [data-step="1"]')
   assert.equal(await page.innerText('#detail [data-step="0"]'),'150%')

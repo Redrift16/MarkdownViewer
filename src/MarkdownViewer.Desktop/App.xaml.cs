@@ -151,8 +151,18 @@ public partial class App : Application
     internal static void Closed(MainWindow window)
     {
         Windows.Remove(window);
+        // During a tab drag a window without tabs may be kept open. Close it with the last reading window.
+        if (Windows.Count > 0 && Windows.All(w => w.Selected is null))
+            foreach (var empty in Windows.ToArray()) if (Windows.Contains(empty)) empty.Close();
         var app = (App)Current;
         if (Windows.Count == 0 && app.saveTimer.IsEnabled) app.Save();
+    }
+
+    // After a tab drag ends, render the tabs that waited while carried and close the windows they left.
+    internal static void FinishCarry()
+    {
+        foreach (var window in Windows.ToArray()) window.ResumeParked();
+        foreach (var window in Windows.ToArray()) window.CloseIfEmpty();
     }
 
     private void Save()

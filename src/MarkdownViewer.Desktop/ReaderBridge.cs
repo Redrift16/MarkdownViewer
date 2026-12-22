@@ -70,13 +70,16 @@ public sealed partial class DocumentView
     {
         diagram = preferences.Diagram.ToString(), preferences.LocalImages, preferences.WebImages, preferences.AutoLoadWeb,
         style = preferences.Style.ToString(), profile = preferences.Current, focus = focused, preferences.ShowToc, preferences.TocOnRight,
-        theme = preferences.Theme switch
-        {
-            ColorMode.Ivory => "ivory",
-            ColorMode.Dark => "dark",
-            ColorMode.System when Shell.ActualTheme == ElementTheme.Dark => "dark",
-            _ => "light"
-        }
+        backdrop = preferences.Translucent ? preferences.BodyOpacity : (int?)null,
+        theme = ReaderTheme
+    };
+
+    private string ReaderTheme => preferences.Theme switch
+    {
+        ColorMode.Ivory => "ivory",
+        ColorMode.Dark => "dark",
+        ColorMode.System when Shell.ActualTheme == ElementTheme.Dark => "dark",
+        _ => "light"
     };
 
     private void Send(object data)
@@ -161,10 +164,11 @@ public sealed partial class DocumentView
             if (message.Kind == "ready" && message.Id == "" && !ready)
             {
                 ready = true;
+                UpdateSurfaces();
                 if (pending is not null) Display(pending);
                 else if (current is not null)
                 {
-                    pending = new(current, root, Navigation.Reattach, reading);
+                    pending = new(current, docState.Root, Navigation.Reattach, reading);
                     Display(pending);
                 }
                 return;
@@ -188,7 +192,7 @@ public sealed partial class DocumentView
                     Remember(message.Mark);
                     break;
                 case "visit" when message.Mark is { Valid:true } mark && !opening:
-                    Push(mark);
+                    docState.Push(mark);
                     break;
                 case "link" when message.Target is { Length: >0 and <=4096 }:
                     await FollowLinkAsync(message.Target);
@@ -285,12 +289,12 @@ public sealed partial class DocumentView
                 if (!preferences.LocalImages) return;
                 // The document's folder and a file the user picked are trusted. Only the path below them is checked.
                 string? chosen = message.Kind == "asset"
-                    ? chosenImages.GetValueOrDefault(target)
+                    ? docState.ChosenImages.GetValueOrDefault(target)
                     : await PickAsync(".svg",".png",".jpg",".jpeg",".webp",".gif",".bmp");
                 string? path = chosen ?? (message.Kind == "asset" ? doc.ResolveImage(target) : null);
                 if (path is null || token.IsCancellationRequested) return;
                 image = await LocalDocument.ReadImageAsync(path, chosen is null ? doc.Folder : Path.GetDirectoryName(chosen));
-                if (!token.IsCancellationRequested && message.Kind == "chooseImage") chosenImages[target] = path;
+                if (!token.IsCancellationRequested && message.Kind == "chooseImage") docState.ChosenImages[target] = path;
             }
         }
         catch (Exception ex)

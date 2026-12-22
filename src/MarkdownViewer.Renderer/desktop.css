@@ -54,6 +54,14 @@ html.outline-open[data-toc-side=left] #toc{right:auto;left:14px}
 @media(max-width:800px){
   #jump{display:none}
 }
+/* Body backdrop (46). Code blocks with their own dark paper take the same opacity as the page. */
+html.translucent{background:transparent}
+/* Until the first settings arrive, the app's own page color shows instead of the light theme (47). */
+html.waiting body{background:transparent}
+html.translucent:is([data-theme=dark],[data-style=F]) .codebox{
+  --paper:color-mix(in srgb,#18202e var(--alpha),transparent);
+  --header:color-mix(in srgb,#222d3f var(--alpha),transparent)
+}
 @media(forced-colors:active){
   #contents button[aria-current]{outline:1px solid Highlight}
   ::highlight(selected-match){color:HighlightText;background:Highlight}

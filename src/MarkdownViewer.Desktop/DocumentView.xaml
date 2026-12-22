@@ -8,102 +8,125 @@
             <Setter Property="Margin" Value="0,4"/>
         </Style>
         <Style x:Key="SettingsPresenter" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
-            <Setter Property="Padding" Value="18,16,32,18"/>
             <Setter Property="MaxHeight" Value="640"/>
             <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled"/>
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
         </Style>
-        <Style x:Key="SettingsTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+        <!-- Each section of the reading settings has a heading and is set apart by a divider. -->
+        <Style x:Key="SettingsTopic" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="Margin" Value="0,0,0,-4"/>
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+        </Style>
+        <Style x:Key="SettingsChoice" TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
         </Style>
     </UserControl.Resources>
     <Grid x:Name="Shell" RowDefinitions="Auto,Auto,Auto,*"
           AllowDrop="True" KeyboardAcceleratorPlacementMode="Hidden"
           Background="Transparent">
+        <!-- The toolbar and page colors are separate layers so the backdrop can show through them (46). -->
+        <Border x:Name="ToolsBackground" Grid.Row="0" Background="{ThemeResource TabViewItemHeaderBackgroundSelected}"/>
         <CommandBar Grid.Row="0" x:Name="Tools" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="True" Opening="ToolsOpening"
-                    VerticalContentAlignment="Center"
-                    Background="{ThemeResource TabViewItemHeaderBackgroundSelected}" Padding="10,5">
-            <!-- Reading settings. Values are loaded each time it opens and every change applies at once. -->
+                    VerticalContentAlignment="Center" Background="Transparent" Padding="10,5">
+            <!-- Reading settings. Values are loaded each time it opens and every change applies at once.
+                 The content inherits AllowFocusOnInteraction=False from the CommandBar it is attached to, and a ComboBox
+                 drops the clicked item when that item cannot take focus. -->
             <FlyoutBase.AttachedFlyout>
                 <Flyout x:Name="settings" Placement="BottomEdgeAlignedRight" Opening="SettingsOpening"
                         FlyoutPresenterStyle="{StaticResource SettingsPresenter}">
-                    <StackPanel x:Name="Options" Spacing="12">
-                        <TextBlock Text="읽기 설정" Style="{StaticResource SettingsTitle}"/>
-                        <RadioButtons x:Name="ThemeChoice" Header="색상 테마 · 모든 스타일" MaxColumns="2" SelectionChanged="OptionChanged">
+                    <StackPanel x:Name="Options" Spacing="12" AllowFocusOnInteraction="True">
+                        <TextBlock Text="화면" Style="{StaticResource SettingsTopic}"/>
+                        <ComboBox x:Name="ThemeChoice" Header="색상 테마" Style="{StaticResource SettingsChoice}" SelectionChanged="OptionChanged">
                             <x:String>시스템 설정 따르기</x:String>
                             <x:String>밝게</x:String>
                             <x:String>어둡게</x:String>
                             <x:String>아이보리</x:String>
-                        </RadioButtons>
-                        <RadioButtons x:Name="TocChoice" Header="목차 위치 · 모든 스타일" MaxColumns="2" SelectionChanged="OptionChanged">
+                        </ComboBox>
+                        <ComboBox x:Name="TocChoice" Header="목차 위치" Style="{StaticResource SettingsChoice}" SelectionChanged="OptionChanged">
                             <x:String>왼쪽</x:String>
                             <x:String>오른쪽</x:String>
-                        </RadioButtons>
+                        </ComboBox>
+                        <ComboBox x:Name="BackdropChoice" Header="창 백드롭" Style="{StaticResource SettingsChoice}" SelectionChanged="OptionChanged">
+                            <x:String>없음</x:String>
+                            <x:String>Mica</x:String>
+                            <x:String>Mica Alt</x:String>
+                            <x:String>Acrylic</x:String>
+                        </ComboBox>
+                        <CheckBox x:Name="BodyBackdropOption" Content="본문 배경에 백드롭 사용" Click="OptionChanged"/>
+                        <Slider x:Name="OpacitySlider" AutomationProperties.Name="본문 배경 불투명도" Minimum="0" Maximum="100" StepFrequency="1" ValueChanged="OptionChanged"/>
                         <Border Style="{StaticResource SettingsDivider}"/>
-                        <RadioButtons x:Name="DiagramChoice" Header="Mermaid 표현 방식" MaxColumns="2" SelectionChanged="OptionChanged">
+                        <TextBlock Text="도식" Style="{StaticResource SettingsTopic}"/>
+                        <ComboBox x:Name="DiagramChoice" Header="Mermaid 표현 방식" Style="{StaticResource SettingsChoice}" SelectionChanged="OptionChanged">
                             <x:String>자동</x:String>
                             <x:String>곡선형</x:String>
                             <x:String>직교형</x:String>
-                        </RadioButtons>
+                        </ComboBox>
+                        <Border Style="{StaticResource SettingsDivider}"/>
+                        <TextBlock Text="이미지" Style="{StaticResource SettingsTopic}"/>
                         <CheckBox x:Name="LocalImagesOption" Content="로컬 이미지 표시" Click="OptionChanged"/>
                         <CheckBox x:Name="WebImagesOption" Content="웹 이미지 표시" Click="OptionChanged"/>
                         <CheckBox x:Name="AutoLoadOption" Content="웹 이미지 자동 로딩" Click="OptionChanged"/>
                         <Border Style="{StaticResource SettingsDivider}"/>
-                        <TextBlock x:Name="StyleSettingsTitle" Style="{StaticResource SettingsTitle}"/>
+                        <TextBlock Text="페이지" Style="{StaticResource SettingsTopic}"/>
                         <Slider x:Name="WidthSlider" AutomationProperties.Name="페이지 너비" StepFrequency="10" ValueChanged="OptionChanged"/>
                         <CheckBox x:Name="FullWidthOption" Content="창 너비에 맞춤" Click="OptionChanged"/>
                         <Border Style="{StaticResource SettingsDivider}"/>
-                        <RadioButtons x:Name="FontChoice" Header="본문 글꼴" MaxColumns="2" SelectionChanged="OptionChanged">
+                        <TextBlock Text="본문" Style="{StaticResource SettingsTopic}"/>
+                        <ComboBox x:Name="FontChoice" Header="본문 글꼴" Style="{StaticResource SettingsChoice}" SelectionChanged="OptionChanged">
                             <x:String>Pretendard</x:String>
                             <x:String>나눔명조</x:String>
                             <x:String>맑은 고딕</x:String>
-                        </RadioButtons>
+                        </ComboBox>
                         <Slider x:Name="SizeSlider" AutomationProperties.Name="본문 크기" Minimum="14" Maximum="26" StepFrequency="1" ValueChanged="OptionChanged"/>
                         <Slider x:Name="LeadingSlider" AutomationProperties.Name="줄 높이" Minimum="1.4" Maximum="2.4" StepFrequency="0.05" ValueChanged="OptionChanged"/>
                         <Slider x:Name="GapSlider" AutomationProperties.Name="문단 간격" Minimum="6" Maximum="36" StepFrequency="1" ValueChanged="OptionChanged"/>
                         <Border Style="{StaticResource SettingsDivider}"/>
-                        <RadioButtons x:Name="MonoChoice" Header="코드 글꼴" MaxColumns="2" SelectionChanged="OptionChanged">
+                        <TextBlock Text="코드" Style="{StaticResource SettingsTopic}"/>
+                        <ComboBox x:Name="MonoChoice" Header="코드 글꼴" Style="{StaticResource SettingsChoice}" SelectionChanged="OptionChanged">
                             <x:String>JetBrains Mono</x:String>
                             <x:String>Consolas</x:String>
                             <x:String>Cascadia Mono</x:String>
-                        </RadioButtons>
+                        </ComboBox>
                         <Slider x:Name="CodeSlider" AutomationProperties.Name="코드 크기" Minimum="12" Maximum="23" StepFrequency="1" ValueChanged="OptionChanged"/>
                         <CheckBox x:Name="WrapOption" Content="코드 줄바꿈" Click="OptionChanged"/>
                         <CheckBox x:Name="NumbersOption" Content="코드 줄 번호" Click="OptionChanged"/>
                         <Border Style="{StaticResource SettingsDivider}"/>
-                        <Button Content="이 스타일의 기본값 복원" HorizontalAlignment="Stretch" Click="ResetClicked"/>
+                        <!-- Only page, body text and code settings belong to the style; the tooltip says so. -->
+                        <Button x:Name="ResetButton" Content="이 스타일의 기본값 복원" HorizontalAlignment="Stretch" Click="ResetClicked"/>
                     </StackPanel>
                 </Flyout>
             </FlyoutBase.AttachedFlyout>
             <CommandBar.Content>
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                    <Button x:Name="OpenButton" Click="OpenClicked" ToolTipService.ToolTip="Markdown 파일 열기 (Ctrl+O)"
-                            AutomationProperties.Name="파일 열기" Style="{StaticResource SubtleButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE8E5;" FontSize="17"/>
-                            <TextBlock x:Name="OpenLabel" Text="파일 열기"/>
-                        </StackPanel>
-                    </Button>
-                    <DropDownButton x:Name="StyleButton" Content="대화창" AutomationProperties.Name="읽기 스타일"/>
-                </StackPanel>
+                <DropDownButton x:Name="StyleButton" Content="대화창" AutomationProperties.Name="읽기 스타일"/>
             </CommandBar.Content>
-            <AppBarButton x:Name="RecentButton" Label="최근 문서" Icon="Clock"/>
-            <AppBarButton x:Name="EditButton" Label="편집기로 열기" Icon="Edit" IsEnabled="False"/>
-            <AppBarSeparator/>
             <AppBarToggleButton BorderThickness="0" x:Name="TocButton" Label="목차" Icon="List" Click="TocClicked" IsEnabled="False"/>
             <AppBarButton x:Name="FindButton" Label="찾기" Icon="Find" Click="FindClicked"
                           ToolTipService.ToolTip="본문 찾기 (Ctrl+F)" IsEnabled="False"/>
             <AppBarButton x:Name="SettingsButton" Label="읽기 설정" Click="SettingsClicked">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE8A1;"/></AppBarButton.Icon>
             </AppBarButton>
-            <AppBarButton x:Name="FocusButton" Label="집중 모드" Click="FocusClicked" IsEnabled="False"
-                          ToolTipService.ToolTip="집중 모드 (F11)">
+            <AppBarButton x:Name="FocusButton" Label="확장" Click="FocusClicked" IsEnabled="False"
+                          ToolTipService.ToolTip="확장 (F11)">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE740;"/></AppBarButton.Icon>
             </AppBarButton>
             <CommandBar.SecondaryCommands>
-                <AppBarToggleButton BorderThickness="0" x:Name="PinButton" Label="항상 위" Icon="Pin" Click="PinClicked"/>
-                <AppBarToggleButton BorderThickness="0" x:Name="TabsButton" Label="탭 보기" Click="TabsClicked" Icon="TwoPage"/>
+                <!-- Opening documents is also on the start screen, so these sit in the overflow menu (41). -->
+                <AppBarButton x:Name="OpenButton" Label="열기" Icon="OpenFile" Click="OpenClicked"
+                              ToolTipService.ToolTip="Markdown 파일 열기 (Ctrl+O)"/>
+                <!-- The CommandBar template collapses AppBarButtonHasFlyoutChevronVisibility for all its buttons.
+                     These two open submenus, so they show the chevron of the default AppBarButton template (43). -->
+                <AppBarButton x:Name="RecentButton" Label="최근" Icon="Clock" ToolTipService.ToolTip="최근 문서">
+                    <AppBarButton.Resources><Visibility x:Key="AppBarButtonHasFlyoutChevronVisibility">Visible</Visibility></AppBarButton.Resources>
+                    <AppBarButton.Flyout><MenuFlyout x:Name="RecentMenu"/></AppBarButton.Flyout>
+                </AppBarButton>
+                <AppBarButton x:Name="EditButton" Label="편집기로 열기" Icon="Edit" IsEnabled="False">
+                    <AppBarButton.Resources><Visibility x:Key="AppBarButtonHasFlyoutChevronVisibility">Visible</Visibility></AppBarButton.Resources>
+                    <AppBarButton.Flyout><MenuFlyout x:Name="EditorMenu"/></AppBarButton.Flyout>
+                </AppBarButton>
+                <AppBarSeparator/>
+                <!-- On and off are told by the label, which names what a click will do (43). -->
+                <AppBarButton x:Name="PinButton" Label="항상 위" Icon="Pin" Click="PinClicked"/>
+                <AppBarButton x:Name="TabsButton" Label="탭 보기" Click="TabsClicked" Icon="TwoPage"/>
                 <AppBarButton x:Name="MoveButton" Label="현재 탭 이동" Icon="Switch" Click="MoveClicked"/>
                 <AppBarButton x:Name="RefreshButton" Label="새로 고침 (F5)" Icon="Refresh"
                               IsEnabled="False" Click="RefreshClicked"/>
@@ -121,8 +144,9 @@
         </Grid>
         <InfoBar x:Name="Warning" Grid.Row="2" Severity="Warning" IsOpen="False" IsClosable="True"/>
         <Grid Grid.Row="3">
-            <Grid x:Name="BrowserHost" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"/>
-            <Grid x:Name="Welcome" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <Border x:Name="PageBackground" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"/>
+            <Grid x:Name="BrowserHost"/>
+            <Grid x:Name="Welcome" Background="Transparent">
                 <ScrollViewer VerticalAlignment="Center">
                 <StackPanel HorizontalAlignment="Center" Spacing="14" Margin="20">
                     <Image Source="ms-appx:///Assets/Square150x150Logo.png"
@@ -137,6 +161,11 @@
                     <StackPanel x:Name="WelcomeRecent" Spacing="4" Margin="0,14,0,0" MaxWidth="410"/>
                 </StackPanel>
                 </ScrollViewer>
+            </Grid>
+            <!-- A tab carried between windows waits here until the drag ends, so its page is rendered once. -->
+            <Grid x:Name="Parked" Visibility="Collapsed" Background="Transparent">
+                <Button x:Name="ResumeButton" Content="다시 불러오기" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Click="ResumeClicked" ToolTipService.ToolTip="다시 불러오기 (F5)"/>
             </Grid>
         </Grid>
     </Grid>

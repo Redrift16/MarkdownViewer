@@ -81,11 +81,13 @@ public sealed partial class DocumentView
         return paper;
     }
 
-    private void SettingsClicked(object sender, RoutedEventArgs e) => ShowSettings(Tools);
+    // Open under the button like any button flyout. A button moved into the overflow popup
+    // disappears with that popup, so then the toolbar is the anchor (42).
+    private void SettingsClicked(object sender, RoutedEventArgs e)
+        => ShowSettings(SettingsButton.IsInOverflow ? Tools : SettingsButton);
 
     private void ShowSettings(FrameworkElement anchor)
     {
-        // The button may itself live inside the overflow popup. Anchor to the stable toolbar.
         Tools.IsOpen = false;
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -94,7 +96,7 @@ public sealed partial class DocumentView
         });
     }
 
-    private void TabsClicked(object sender, RoutedEventArgs e) => SetTabs(TabsButton.IsChecked == true);
+    private void TabsClicked(object sender, RoutedEventArgs e) => SetTabs(!preferences.UseTabs);
 
     private void SetTabs(bool enabled)
     {
@@ -117,11 +119,15 @@ public sealed partial class DocumentView
             Options.Width = Math.Clamp(Shell.ActualWidth - 76, 168, 300);
             ThemeChoice.SelectedIndex = (int)preferences.Theme;
             TocChoice.SelectedIndex = preferences.TocOnRight ? 1 : 0;
+            BackdropChoice.SelectedIndex = (int)preferences.Backdrop;
+            BodyBackdropOption.IsChecked = preferences.BodyBackdrop;
+            OpacitySlider.Value = preferences.BodyOpacity;
             DiagramChoice.SelectedIndex = (int)preferences.Diagram;
             LocalImagesOption.IsChecked = preferences.LocalImages;
             WebImagesOption.IsChecked = preferences.WebImages;
             AutoLoadOption.IsChecked = preferences.AutoLoadWeb;
-            StyleSettingsTitle.Text = Names[(int)preferences.Style] + " 설정";
+            ToolTipService.SetToolTip(ResetButton,
+                $"{Names[(int)preferences.Style]} 스타일의 페이지·본문·코드 설정만 기본값으로 되돌립니다.");
             var p = preferences.Current;
             WidthSlider.Minimum = Typography.MinimumWidth;
             WidthSlider.Maximum = Typography.MaximumWidth;
@@ -143,9 +149,13 @@ public sealed partial class DocumentView
     private void UpdateOptionLabels()
     {
         WidthSlider.IsEnabled = FullWidthOption.IsChecked != true;
-        foreach (var slider in new[] { WidthSlider, SizeSlider, LeadingSlider, GapSlider, CodeSlider })
+        // Without a window backdrop there is nothing to show through the body (46).
+        bool backdrop = BackdropChoice.SelectedIndex > (int)WindowBackdrop.None;
+        BodyBackdropOption.Visibility = backdrop ? Visibility.Visible : Visibility.Collapsed;
+        OpacitySlider.Visibility = backdrop && BodyBackdropOption.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var slider in new[] { OpacitySlider, WidthSlider, SizeSlider, LeadingSlider, GapSlider, CodeSlider })
             slider.Header = $"{AutomationProperties.GetName(slider)}    {Math.Round(slider.Value, 2):0.##}" +
-                (slider.StepFrequency < 1 ? "" : " px");
+                (slider == OpacitySlider ? "%" : slider.StepFrequency < 1 ? "" : " px");
     }
 
     private void OptionChanged(object sender, object args)
@@ -153,9 +163,12 @@ public sealed partial class DocumentView
         if (loadingOptions) return;
         UpdateOptionLabels();
         if (ThemeChoice.SelectedIndex < 0 || TocChoice.SelectedIndex < 0 || DiagramChoice.SelectedIndex < 0 ||
-            FontChoice.SelectedIndex < 0 || MonoChoice.SelectedIndex < 0) return;
+            FontChoice.SelectedIndex < 0 || MonoChoice.SelectedIndex < 0 || BackdropChoice.SelectedIndex < 0) return;
         preferences.Theme = (ColorMode)ThemeChoice.SelectedIndex;
         preferences.TocOnRight = TocChoice.SelectedIndex == 1;
+        preferences.Backdrop = (WindowBackdrop)BackdropChoice.SelectedIndex;
+        preferences.BodyBackdrop = BodyBackdropOption.IsChecked == true;
+        preferences.BodyOpacity = (int)Math.Round(OpacitySlider.Value);
         preferences.Diagram = (DiagramMode)DiagramChoice.SelectedIndex;
         preferences.LocalImages = LocalImagesOption.IsChecked == true;
         preferences.WebImages = WebImagesOption.IsChecked == true;
@@ -186,9 +199,33 @@ public sealed partial class DocumentView
             ResetImages();
             imageOptions = (preferences.LocalImages, preferences.WebImages, preferences.AutoLoadWeb);
         }
-        TabsButton.IsChecked = preferences.UseTabs;
+        TabsButton.Label = TabsLabel;
         MoveButton.Visibility = preferences.UseTabs ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSurfaces();
         UpdateReader();
+    }
+
+    // With the body backdrop on, the page color is drawn by the reader at the chosen opacity, and the
+    // toolbar and start screen use the same opacity. The page layer stays only where no document shows.
+    // Without it WebView2 shows this color until the page has its first settings, so it matches --bg of the
+    // theme in reader.css instead of the white default (47).
+    private Color PageColor => preferences.Translucent ? Microsoft.UI.Colors.Transparent : ReaderTheme switch
+    {
+        "dark" => Color.FromArgb(255, 0x19, 0x1c, 0x22),
+        "ivory" => Color.FromArgb(255, 0xfa, 0xf5, 0xe9),
+        _ => Microsoft.UI.Colors.White
+    };
+
+    private void UpdateSurfaces()
+    {
+        double alpha = preferences.Translucent ? preferences.BodyOpacity / 100.0 : 1;
+        bool blank = Welcome.Visibility == Visibility.Visible || Parked.Visibility == Visibility.Visible;
+        ToolsBackground.Opacity = alpha;
+        PageBackground.Opacity = blank || !preferences.Translucent ? alpha : 0;
+        // The start screen covers an empty reader page, which would otherwise show through it. Until the reader
+        // has loaded, WebView2 would show the window backdrop instead of the page color below it (47).
+        BrowserHost.Opacity = Welcome.Visibility == Visibility.Visible || !ready ? 0 : 1;
+        if (Browser is not null && Browser.DefaultBackgroundColor != PageColor) Browser.DefaultBackgroundColor = PageColor;
     }
 
     private static void Changed() => App.ChangeSettings();

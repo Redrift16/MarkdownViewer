@@ -7,70 +7,29 @@ namespace MarkdownViewer.Desktop;
 public sealed partial class DocumentView
 {
     private enum Navigation { Open, Link, Back, Refresh, Automatic, Reattach }
-    private sealed record Visit(string Path, string Root, ReadingMark Mark);
     private sealed record PageRequest(LocalDocument Document, string Root, Navigation Mode,
         ReadingMark? Mark = null, string? Fragment = null);
 
-    private readonly ReadingHistory history = App.History;
-    private readonly DispatcherTimer historyTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
-    private readonly List<Visit> back = [];
-    private readonly Dictionary<string, string> chosenImages = [];
-    private string root = "";
-    private ReadingMark reading = new("start");
+    // The page being handed to the renderer. What the tab knows about its document is in docState.
     private PageRequest? pending;
-    private DocumentChanges? watcher;
     private CancellationTokenSource? updating;
-    private bool opening, changedWhileOpening, historyDirty, historyCleared;
+    private bool opening, changedWhileOpening;
 
-    private void ForgetReading()
+    internal void ForgetReading()
     {
-        historyTimer.Stop();
-        historyDirty = false;
-        historyCleared = true;
+        docState.ForgetReading();
         RefreshRecent();
     }
 
-    private void Remember(ReadingMark? mark)
-    {
-        if (current is null || mark is not { Valid: true }) return;
-        reading = mark;
-        if (historyCleared) return;
-        historyDirty = true;
-        historyTimer.Stop();
-        historyTimer.Start();
-    }
-
-    private void SaveReading()
-    {
-        historyTimer.Stop();
-        if (!historyDirty || current is null) return;
-        try
-        {
-            history.Remember(current.FullPath, reading);
-            historyDirty = false;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Warn("최근 문서와 읽던 위치를 저장할 수 없습니다. " + e.Message);
-        }
-    }
-
-    private void Push(ReadingMark mark)
-    {
-        if (current is null || !mark.Valid) return;
-        var visit = new Visit(current.FullPath, root, mark);
-        if (back.LastOrDefault() == visit) return;
-        if (back.Count == 100) back.RemoveAt(0);
-        back.Add(visit);
-    }
+    private void Remember(ReadingMark? mark) => docState.Remember(mark);
+    private void SaveReading() => docState.SaveReading();
 
     private async Task GoBackAsync()
     {
-        if (opening || current is null || back.Count == 0) return;
-        var visit = back[^1];
-        if (StringComparer.OrdinalIgnoreCase.Equals(current.FullPath, visit.Path))
+        if (opening || current is null || docState.LastVisit is not { } visit) return;
+        if (docState.IsCurrent(visit.Path))
         {
-            back.RemoveAt(back.Count-1);
+            docState.DropLastVisit();
             if (FindBar.Visibility == Visibility.Visible) HideSearch();
             Send(new { kind = "restore", id = current.Id, mark = visit.Mark });
             Remember(visit.Mark);
@@ -117,7 +76,7 @@ public sealed partial class DocumentView
         {
             var document = await LocalDocument.OpenAsync(path);
             if (closing || request != version) return;
-            if (mode == Navigation.Open) mark = SameFile(document) ? reading : history.Find(document.FullPath);
+            if (mode == Navigation.Open) mark = SameFile(document) ? reading : docState.SavedMark(document.FullPath);
             pending = new(document, scope ?? document.Folder, mode, mark, fragment);
             if (ready) Display(pending);
         }
@@ -129,8 +88,7 @@ public sealed partial class DocumentView
         }
     }
 
-    private bool SameFile(LocalDocument document) =>
-        StringComparer.OrdinalIgnoreCase.Equals(current?.FullPath, document.FullPath);
+    private bool SameFile(LocalDocument document) => docState.IsCurrent(document.FullPath);
 
     // Only commit navigation once the renderer has a usable replacement for the visible page.
     private void Displayed(PageRequest page, Message message)
@@ -140,19 +98,17 @@ public sealed partial class DocumentView
         if (current is not null)
         {
             Remember(message.Previous);
-            if (page.Mode == Navigation.Back && back.Count > 0) back.RemoveAt(back.Count-1);
-            else if (page.Mode == Navigation.Link || (!same && page.Mode == Navigation.Open)) Push(reading);
+            if (page.Mode == Navigation.Back) docState.DropLastVisit();
+            else if (page.Mode == Navigation.Link || (!same && page.Mode == Navigation.Open)) docState.Push(reading);
             if (!same) SaveReading();
         }
-        if (!same) chosenImages.Clear();
-        root = page.Root;
+        docState.Show(page.Document, page.Root);
         ResetImages();
-        current = page.Document;
         pending = null;
         opening = false;
-        Tab.Header = current.Filename;
-        ToolTipService.SetToolTip(Tab, current.FullPath);
-        if (page.Mode is Navigation.Open or Navigation.Link or Navigation.Back) historyCleared = false;
+        Tab.Header = page.Document.Filename;
+        ToolTipService.SetToolTip(Tab, page.Document.FullPath);
+        if (page.Mode is Navigation.Open or Navigation.Link or Navigation.Back) docState.ResumeHistory();
         Welcome.Visibility = Visibility.Collapsed;
         Owner.UpdateTitle();
         TocButton.IsEnabled = message.Headings > 0;
@@ -163,7 +119,7 @@ public sealed partial class DocumentView
         else if (FindBar.Visibility == Visibility.Visible) Search(0, preservePosition:true);
         UpdateReader();
         Owner.Reveal();
-        if (!same || watcher is null || page.Mode == Navigation.Refresh) Watch(current);
+        if (!same || !docState.IsWatching || page.Mode == Navigation.Refresh) Watch();
         else if (changedWhileOpening) ScheduleUpdate();
         changedWhileOpening = false;
     }
@@ -188,18 +144,14 @@ public sealed partial class DocumentView
         }
     }
 
-    private void Watch(LocalDocument doc)
+    private void Watch()
     {
-        watcher?.Dispose();
-        watcher = null;
         try
         {
-            var queue = DispatcherQueue;
-            int generation = ++watchGeneration;
-            watcher = new DocumentChanges(doc, () => queue.TryEnqueue(() =>
+            docState.Watch(DispatcherQueue, () =>
             {
-                if (!closing && generation == watchGeneration) ScheduleUpdate();
-            }));
+                if (!closing) ScheduleUpdate();
+            });
             // Catch saves made between the first read and attaching the watcher.
             ScheduleUpdate();
         }
@@ -209,7 +161,6 @@ public sealed partial class DocumentView
         }
     }
 
-    private int watchGeneration;
 
     private void CancelUpdate()
     {

@@ -15,13 +15,26 @@ public sealed partial class DocumentView : UserControl
 {
     private readonly Preferences preferences = App.Settings;
     private readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    private LocalDocument? current;
+    private readonly DocumentState docState;
+    private LocalDocument? current => docState.Current;
+    private string root => docState.Root;
+    private ReadingMark reading => docState.Reading;
     private WebView2 Browser = null!;
     private bool ready, focused, picking, closing;
     private int request;
 
     internal MainWindow Owner { get; set; }
-    internal TabViewItem Tab { get; } = new() { Header = "시작" };
+    internal TabViewItem Tab { get; private set; } = new DocumentTab { Header = "시작" };
+
+    // A TabViewItem keeps sending its arrow keys and close requests to the first TabView it was in, and fails
+    // once that window has closed. No public API changes this, so another window gets a tab of its own.
+    internal void RenewTab()
+    {
+        var old = Tab;
+        Tab = new DocumentTab { Header = old.Header, Tag = this };
+        ToolTipService.SetToolTip(Tab, ToolTipService.GetToolTip(old));
+        old.Tag = null;
+    }
     internal bool IsFocusedMode => focused;
     internal bool IsEmpty => current is null && !opening;
     internal string? Filename => current?.Filename;
@@ -29,24 +42,28 @@ public sealed partial class DocumentView : UserControl
     internal DocumentView(MainWindow owner)
     {
         Owner = owner;
+        // Menus built below already ask for the current document.
+        docState = new(App.History, message => Warn(message));
         InitializeComponent();
         loadingOptions = false;
         Tab.Tag = this;
         ConfigureMenus();
         ConfigureFileCommands();
-        historyTimer.Tick += (_, _) => SaveReading();
-        Shell.SizeChanged += (_, args) => OpenLabel.Visibility =
-            args.NewSize.Width < 560 ? Visibility.Collapsed : Visibility.Visible;
+        Welcome.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => UpdateSurfaces());
+        Parked.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => UpdateSurfaces());
         searchTimer.Tick += (_, _) => Search(0);
         watchdog.Tick += (_, _) => RendererStalled();
         GettingFocus += KeepFocusOnSelectedTab;
     }
 
-    private void ToolsOpening(object sender, object args) => PinButton.IsChecked = Owner.AlwaysOnTop;
+    private void ToolsOpening(object sender, object args) => PinButton.Label = PinLabel;
+
+    private string PinLabel => Owner.AlwaysOnTop ? "항상 위 해제" : "항상 위";
+    private string TabsLabel => preferences.UseTabs ? "탭 숨기기" : "탭 보기";
 
     private void PinClicked(object sender, RoutedEventArgs args)
     {
-        Owner.AlwaysOnTop = PinButton.IsChecked == true;
+        Owner.AlwaysOnTop = !Owner.AlwaysOnTop;
         Tools.IsOpen = false;
     }
 
@@ -60,25 +77,24 @@ public sealed partial class DocumentView : UserControl
             item.Click += (_, _) => chosen = action;
             menu.Items.Add(item);
         }
-        void Toggle(AppBarToggleButton button, bool value, Action<bool> action)
+        var contents = new ToggleMenuFlyoutItem
         {
-            var item = new ToggleMenuFlyoutItem { Text = button.Label, IsChecked = value, IsEnabled = button.IsEnabled };
-            item.Click += (_, _) => chosen = () => action(item.IsChecked);
-            menu.Items.Add(item);
-        }
-
-        Toggle(TocButton, TocButton.IsChecked == true, _ => ToggleContents());
+            Text = TocButton.Label, IsChecked = TocButton.IsChecked == true, IsEnabled = TocButton.IsEnabled
+        };
+        contents.Click += (_, _) => chosen = ToggleContents;
+        menu.Items.Add(contents);
         Command(FindButton.Label, Symbol.Find, ToggleSearch);
         Command("읽기 스타일", Symbol.Font, () => StyleButton.Flyout.ShowAt(anchor));
         Command(SettingsButton.Label, Symbol.Setting, () => ShowSettings(anchor));
-        Toggle(PinButton, Owner.AlwaysOnTop, value => Owner.AlwaysOnTop = value);
+        // Same labels as the overflow menu: they name what a click will do (43).
+        Command(PinLabel, Symbol.Pin, () => Owner.AlwaysOnTop = !Owner.AlwaysOnTop);
         menu.Items.Add(new MenuFlyoutSeparator());
-        Command("파일 열기", Symbol.OpenFile, PickDocument);
+        Command(OpenButton.Label, Symbol.OpenFile, PickDocument);
         Command(RecentButton.Label, Symbol.Clock, () => RecentButton.Flyout.ShowAt(anchor));
         Command(EditButton.Label, Symbol.Edit, () => EditButton.Flyout.ShowAt(anchor));
         Command(RefreshButton.Label, Symbol.Refresh, () => _ = RefreshAsync());
         menu.Items.Add(new MenuFlyoutSeparator());
-        Toggle(TabsButton, preferences.UseTabs, SetTabs);
+        Command(TabsLabel, Symbol.TwoPage, () => SetTabs(!preferences.UseTabs));
         if (preferences.UseTabs)
         {
             Command("다음 탭", Symbol.Forward, () => Owner.TabCommand("nextTab"));
@@ -134,7 +150,12 @@ public sealed partial class DocumentView : UserControl
 
     internal void Start(string? path)
     {
-        var browser = new WebView2 { AllowDrop = true };
+        var browser = new WebView2 { AllowDrop = true, DefaultBackgroundColor = PageColor };
+        // WebView2 paints the theme page color behind its content even when DefaultBackgroundColor is transparent
+        // (microsoft-ui-xaml #6527). It reads that color from this resource and adds the brush only when it is
+        // missing. A transparent brush lets the window backdrop, not the XAML below, show through the reader (46).
+        browser.Resources["BrushForThemeBackgroundColor"] =
+            new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         Browser = browser;
         AutomationProperties.SetName(browser, "문서 읽기 영역");
         if (path is not null)
@@ -145,6 +166,7 @@ public sealed partial class DocumentView : UserControl
         // During a tear-out the new HWND may not have a XamlRoot yet. Creating the
         // controller too early sends keyboard and mouse focus back to the old window.
         browser.Loaded += BrowserLoaded;
+        UpdateSurfaces();
         BrowserHost.Children.Add(browser);
     }
 
@@ -171,14 +193,35 @@ public sealed partial class DocumentView : UserControl
         BrowserHost.Children.Clear();
     }
 
+    private bool parked;
+
+    // A tab carried between windows during a drag has no WebView2 until the drag ends: each window it passed
+    // through would otherwise create one and render the page again. Resume renders it once in its last window.
+    internal void Park()
+    {
+        parked = true;
+        Parked.Visibility = Visibility.Visible;
+    }
+
+    internal void Resume()
+    {
+        if (!parked || closing) return;
+        parked = false;
+        bool hadFocus = ResumeButton.FocusState != FocusState.Unfocused;
+        Parked.Visibility = Visibility.Collapsed;
+        Start(null);
+        if (hadFocus && Owner.Selected == this) FocusDocument();
+    }
+
+    private void ResumeClicked(object sender, RoutedEventArgs args) => Resume();
+
     internal void ShutDown()
     {
         closing = true;
         searchTimer.Stop();
         watchdog.Stop();
-        watcher?.Dispose();
         CancelUpdate();
-        SaveReading();
+        docState.Close();
         ResetImages();
         Browser.Close();
         Tab.Tag = null;
@@ -282,6 +325,7 @@ public sealed partial class DocumentView : UserControl
             case VirtualKey.F: ShowSearch(); break;
             case VirtualKey.F11: ToggleFocus(); break;
             case VirtualKey.Left: await GoBackAsync(); break;
+            case VirtualKey.F5 when parked: Resume(); break;
             case VirtualKey.F5: await RefreshAsync(); break;
             case VirtualKey.Escape when FindBar.Visibility == Visibility.Visible || focused: Escape(); break;
             default: args.Handled = false; break;

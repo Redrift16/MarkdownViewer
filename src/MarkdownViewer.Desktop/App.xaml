@@ -10,7 +10,8 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!-- Other merged dictionaries here -->
             </ResourceDictionary.MergedDictionaries>
-            <!-- Other app resources here -->
+            <!-- Registers the type with XAML. Without it a DocumentTab is taken for a plain ListViewItem. -->
+            <Style TargetType="local:DocumentTab"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

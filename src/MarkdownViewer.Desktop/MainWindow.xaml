@@ -2,7 +2,6 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="MarkdownViewer">
-    <Window.SystemBackdrop><MicaBackdrop /></Window.SystemBackdrop>
     <Grid x:Name="Root" RowDefinitions="Auto,*" ActualThemeChanged="ThemeChanged"
           KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
@@ -15,15 +14,17 @@
             <KeyboardAccelerator Key="F5" Invoked="DocumentKey"/>
             <KeyboardAccelerator Key="Escape" Invoked="DocumentKey"/>
         </Grid.KeyboardAccelerators>
+        <!-- The window backdrop is chosen in the reading settings (46). Without one the window is solid. -->
+        <Border x:Name="SolidBackground" Grid.RowSpan="2" Visibility="Collapsed"
+                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"/>
         <!-- The tab strip spans the whole title bar, like the WinUI Gallery TabView title bar sample:
              the icon is its header and the drag region with the caption inset is its footer,
              so its bottom border runs under both and the selected tab opens into the command bar. -->
         <Grid x:Name="ReaderTitleBar" Loaded="TitleBarLoaded">
-            <TabView x:Name="Tabs" CanDragTabs="True" CanReorderTabs="True" AllowDropTabs="True"
+            <!-- Tabs are dragged by TabDrag, not by TabView (44, 45). CanReorderTabs keeps Alt+Shift+arrow reordering. -->
+            <TabView x:Name="Tabs" CanDragTabs="False" CanReorderTabs="True"
                      AutomationProperties.Name="문서 탭" AddTabButtonClick="AddClicked"
-                     TabCloseRequested="TabCloseRequested" SelectionChanged="SelectionChanged"
-                     TabDragStarting="TabDragStarting" TabDroppedOutside="TabDroppedOutside"
-                     TabStripDragOver="TabStripDragOver" TabStripDrop="TabStripDrop">
+                     TabCloseRequested="TabCloseRequested" SelectionChanged="SelectionChanged">
                 <TabView.TabStripHeader>
                     <Image x:Name="TabIcon" Source="ms-appx:///Assets/Square44x44Logo.png" Width="20" Height="20"
                            Margin="12,8,6,0" VerticalAlignment="Center" AutomationProperties.Name="MarkdownViewer"/>
@@ -41,7 +42,7 @@
                             Spacing="2" Margin="0,0,6,0">
                     <Button x:Name="ExitFocus" Visibility="Collapsed" Width="34" Height="32" Padding="0"
                             Click="ExitFocusClicked" Style="{StaticResource SubtleButtonStyle}"
-                            AutomationProperties.Name="집중 모드 종료" ToolTipService.ToolTip="집중 모드 종료 (Esc)">
+                            AutomationProperties.Name="기본 보기" ToolTipService.ToolTip="기본 보기 (Esc)">
                         <FontIcon Glyph="&#xE73F;" FontSize="15"/>
                     </Button>
                     <Button x:Name="FocusMore" Visibility="Collapsed" Width="34" Height="32" Padding="0"

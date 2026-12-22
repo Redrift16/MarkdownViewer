@@ -16,12 +16,12 @@ public sealed partial class DocumentView
         Shell.AddHandler(UIElement.DragEnterEvent, new DragEventHandler(DragFile), true);
         Shell.AddHandler(UIElement.DragOverEvent, new DragEventHandler(DragFile), true);
         Shell.AddHandler(UIElement.DropEvent, new DragEventHandler(DropFile), true);
-        var recent = new MenuFlyout { Placement = FlyoutPlacementMode.Bottom };
+        var recent = RecentMenu;
         recent.Opening += (_, _) =>
         {
             SaveReading();
             recent.Items.Clear();
-            foreach (var file in history.Read())
+            foreach (var file in App.History.Read())
             {
                 var item = new MenuFlyoutItem { Text = Path.GetFileName(file.Path) + "  ·  " + Path.GetDirectoryName(file.Path) };
                 ToolTipService.SetToolTip(item, file.Path);
@@ -37,7 +37,7 @@ public sealed partial class DocumentView
                 {
                     try
                     {
-                        history.Clear();
+                        App.History.Clear();
                         foreach (var view in App.Windows.SelectMany(w => w.Views)) view.ForgetReading();
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -50,11 +50,10 @@ public sealed partial class DocumentView
             else
                 recent.Items.Add(new MenuFlyoutItem { Text = "최근에 연 문서가 없습니다.", IsEnabled = false });
         };
-        RecentButton.Flyout = recent;
 
         RefreshRecent();
 
-        var editors = new MenuFlyout { Placement = FlyoutPlacementMode.Bottom };
+        var editors = EditorMenu;
         foreach (var code in new[] { true, false })
         {
             var name = code ? "Visual Studio Code" : "Zettlr";
@@ -73,14 +72,13 @@ public sealed partial class DocumentView
             };
             editors.Items.Add(item);
         }
-        EditButton.Flyout = editors;
     }
 
     private void RefreshRecent()
     {
         WelcomeRecent.Children.Clear();
         if (current is not null) return;
-        foreach (var file in history.Read().Take(3))
+        foreach (var file in App.History.Read().Take(3))
         {
             if (WelcomeRecent.Children.Count == 0)
                 WelcomeRecent.Children.Add(new TextBlock { Text = "최근 문서", Opacity = .75, Margin = new Thickness(0,0,0,4) });

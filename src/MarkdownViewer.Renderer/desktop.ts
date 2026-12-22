@@ -8,6 +8,8 @@ import {icon, type Icon} from './icons'
 type State = ImageOptions & {
   diagram?: string
   style: string; theme: string; focus: boolean; showToc: boolean; tocOnRight: boolean
+  /** Opacity of the page color in percent when the window backdrop shows through the body. */
+  backdrop?: number | null
   profile: { font:string; mono:string; size:number; code:number; leading:number; gap:number; width:number; fullWidth:boolean; wrap:boolean; numbers:boolean }
 }
 type Command =
@@ -27,7 +29,8 @@ const root = document.documentElement
 let reader = $('#reader')
 const contents = $('#contents')
 const toc = $('#toc')
-const wide = matchMedia('(min-width: 1120px)')
+// With the contents turned on, they sit beside the page from this width and float over it below.
+const wide = matchMedia('(min-width: 800px)')
 const dialog = $<HTMLDialogElement>('#detail')
 const enlarge = configureDetail(dialog)
 for (const node of document.querySelectorAll<HTMLElement>('[data-icon]')) node.outerHTML = icon(node.dataset.icon as Icon)
@@ -41,7 +44,6 @@ let wasWide = wide.matches
 let current = -1
 let state:State
 let id = ''
-let floating = false
 let toastTimer = 0
 const send = (kind:string, payload:object={})=>chrome.webview.postMessage({kind,id,...payload})
 const anchors = new Map<string,HTMLElement>()
@@ -91,6 +93,8 @@ function apply() {
   root.dataset.theme = state.theme
   root.dataset.font = p.font
   root.dataset.tocSide = state.tocOnRight ? 'right' : 'left'
+  applyBackdrop(state.backdrop)
+  root.classList.remove('waiting')
   root.style.setProperty('--mono', `"${p.mono}", JetBrains, Consolas, "Malgun Gothic", monospace`)
   for (const key of ['size','code','gap'] as const) root.style.setProperty('--'+key,p[key]+'px')
   root.style.setProperty('--width', p.fullWidth ? '100%' : p.width+'px')
@@ -99,7 +103,9 @@ function apply() {
     root.classList.toggle(key,p[key])
     for (const btn of document.querySelectorAll(`[data-action="${key}"]`)) btn.setAttribute('aria-pressed', String(p[key]))
   }
-  const docked = wide.matches && state.showToc && headings.length > 0
+  const shown = state.showToc && headings.length > 0
+  const docked = shown && wide.matches
+  const floating = shown && !wide.matches
   root.classList.toggle('focus',state.focus)
   root.classList.toggle('docked',docked)
   root.classList.toggle('outline-open',floating)
@@ -108,19 +114,30 @@ function apply() {
   $('#jump').hidden = !headings.length
   current = -1
 }
+// The page, its soft blocks, highlighted rows and rendered diagrams let the window backdrop through at
+// one opacity. Panels drawn over the text (floating contents, image detail) keep their solid --panel color.
+const translucent = ['--bg','--soft','--wash','--diagram'] as const
+function applyBackdrop(alpha:number|null|undefined) {
+  for (const name of translucent) root.style.removeProperty(name)
+  const on = typeof alpha === 'number' && alpha >= 0 && alpha <= 100
+  root.classList.toggle('translucent',on)
+  if (!on) return
+  root.style.setProperty('--alpha',alpha+'%')
+  const computed = getComputedStyle(root)
+  const solid = translucent.map(name => computed.getPropertyValue(name).trim())
+  translucent.forEach((name,i) => root.style.setProperty(name,`color-mix(in srgb, ${solid[i]} ${alpha}%, transparent)`))
+}
 function change(update:()=>void) {
   position.change(update)
   track()
 }
+// One setting opens and closes the contents at every width.
 function toggleContents() {
-  if (!headings.length) return
-  if (wide.matches) send('toggle',{option:'toc'})
-  else change(()=>{ floating = !floating; apply() })
+  if (headings.length) send('toggle',{option:'toc'})
 }
 function go(index:number, remember=true) {
   const mark = position.bookmark()
   const before = scrollY
-  if (floating) {floating = false; apply()}
   if (index<0) scrollTo(0,0)
   else if (index>=headings.length) scrollTo(0,root.scrollHeight)
   else headings[index].scrollIntoView({block:'start'})
@@ -162,7 +179,6 @@ async function open(cmd:Extract<Command,{kind:'open'}>) {
   state = cmd.state
   viewportWidth = innerWidth
   wasWide = wide.matches
-  floating = false
   $('.filename').textContent = cmd.document.filename
   outline()
   apply()
@@ -218,7 +234,6 @@ window.addEventListener('resize',()=>{
     viewportWidth = innerWidth
     if (wide.matches !== wasWide) {
       wasWide = wide.matches
-      floating = false
       apply()
     }
     position.restore(lastMark)
@@ -279,7 +294,7 @@ document.addEventListener('keydown', e=>{
   const el = e.target
   if (el instanceof HTMLElement && el.matches('a[data-target]') && ['Enter',' '].includes(e.key)) {e.preventDefault(); el.click()}
   if (dialog.open || !id) return
-  if (e.key==='Escape' && floating) {toggleContents(); return}
+  if (e.key==='Escape' && root.classList.contains('outline-open')) {toggleContents(); return}
   if (e.ctrlKey && !e.altKey && e.key==='F4') {
     e.preventDefault()
     if (!e.repeat) send('key',{option:'KeyW'})
@@ -313,7 +328,6 @@ chrome.webview.addEventListener('message',({data:cmd})=>{
   if (!id || cmd.id!==id) return
   switch (cmd.kind) {
     case 'restore':
-      if (floating) {floating=false; apply()}
       lastMark = cmd.mark
       position.restore(cmd.mark)
       track()
